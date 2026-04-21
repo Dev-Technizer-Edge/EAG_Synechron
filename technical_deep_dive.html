@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Technical Deep-Dive — AI Agent in .NET</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117;
+    --bg-2: #161b22;
+    --bg-3: #21262d;
+    --bg-4: #30363d;
+    --text: #e6edf3;
+    --text-mid: #8b949e;
+    --text-dim: #484f58;
+    --border: #30363d;
+    --border-mid: #3d444d;
+    --teal: #3fb950;
+    --teal-dim: #1a4020;
+    --blue: #58a6ff;
+    --blue-dim: #1c2d3f;
+    --amber: #e3b341;
+    --amber-dim: #332200;
+    --purple: #bc8cff;
+    --purple-dim: #2d1f5e;
+    --red: #f85149;
+    --red-dim: #3d1a18;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  html, body { height: 100%; }
+  body { font-family: var(--font-body); background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Header */
+  .header { background: var(--bg-2); border-bottom: 1px solid var(--border); padding: 0 1.5rem; display: flex; align-items: center; gap: 1.5rem; flex-shrink: 0; height: 52px; }
+  .header-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--text-mid); }
+  .header-badge { font-size: 10px; font-weight: 500; padding: 3px 10px; border-radius: 20px; border: 1px solid var(--border-mid); color: var(--text-mid); margin-left: auto; }
+
+  /* Tab bar */
+  .tabbar { background: var(--bg-2); border-bottom: 1px solid var(--border); padding: 0 1.5rem; display: flex; gap: 2px; flex-shrink: 0; overflow-x: auto; }
+  .tab { padding: 10px 16px; font-size: 12px; font-weight: 400; color: var(--text-mid); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; background: none; border-top: none; border-left: none; border-right: none; font-family: var(--font-body); transition: color 0.15s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom: 2px solid var(--blue); font-weight: 500; }
+  .tab-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+  /* Main layout */
+  .main { flex: 1; overflow: hidden; display: flex; }
+  .content { flex: 1; overflow-y: auto; padding: 1.5rem; }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Section headers */
+  .sec-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .sec-sub { font-size: 12px; color: var(--text-mid); margin-bottom: 1.25rem; line-height: 1.6; }
+
+  /* Impact grid */
+  .impact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .impact-card { border-radius: 8px; padding: 14px; border: 1px solid; }
+  .impact-title { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+  .impact-item { font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--border); color: var(--text-mid); line-height: 1.4; display: flex; gap: 8px; align-items: flex-start; }
+  .impact-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .impact-icon { font-size: 10px; margin-top: 3px; }
+
+  /* Package cards */
+  .pkg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .pkg-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .pkg-name { font-family: var(--font-mono); font-size: 12px; color: var(--blue); margin-bottom: 6px; }
+  .pkg-desc { font-size: 11px; color: var(--text-mid); line-height: 1.5; margin-bottom: 10px; }
+  .pkg-cmd { font-family: var(--font-mono); font-size: 11px; color: var(--teal); background: var(--bg-3); border: 1px solid var(--border); border-radius: 4px; padding: 5px 10px; display: block; }
+
+  /* Code blocks */
+  .code-wrap { margin: 12px 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .code-header { background: var(--bg-3); border-bottom: 1px solid var(--border); padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .code-filename { font-family: var(--font-mono); font-size: 12px; color: var(--text-mid); }
+  .code-lang { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.07em; }
+  .copy-btn { font-size: 11px; color: var(--text-mid); background: var(--bg-4); border: 1px solid var(--border); border-radius: 4px; padding: 3px 10px; cursor: pointer; font-family: var(--font-body); transition: all 0.15s; }
+  .copy-btn:hover { color: var(--text); border-color: var(--border-mid); }
+  .copy-btn.copied { color: var(--teal); border-color: var(--teal); }
+  pre { margin: 0 !important; border-radius: 0 !important; }
+  pre code.hljs { padding: 1.2rem 1.4rem !important; font-family: var(--font-mono) !important; font-size: 12.5px !important; line-height: 1.7 !important; }
+  .inline-note { font-size: 12px; color: var(--text-mid); background: var(--bg-2); border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 10px 0; line-height: 1.6; }
+  .inline-note.success { border-left-color: var(--teal); }
+  .inline-note.warn { border-left-color: var(--amber); }
+
+  /* File tree */
+  .file-tree { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; font-family: var(--font-mono); font-size: 12.5px; line-height: 2; margin: 12px 0; }
+  .ft-new { color: var(--teal); }
+  .ft-modified { color: var(--amber); }
+  .ft-unchanged { color: var(--text-dim); }
+  .ft-label { font-family: var(--font-body); font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 4px; margin-left: 10px; vertical-align: middle; }
+  .ft-label.new { background: var(--teal-dim); color: var(--teal); }
+  .ft-label.mod { background: var(--amber-dim); color: var(--amber); }
+  .ft-label.skip { background: var(--bg-3); color: var(--text-dim); }
+
+  /* Steps */
+  .steps { display: flex; flex-direction: column; gap: 0; }
+  .step { display: flex; gap: 0; }
+  .step-left { display: flex; flex-direction: column; align-items: center; width: 40px; min-width: 40px; }
+  .step-circle { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; }
+  .step-line { flex: 1; width: 1px; background: var(--border); margin: 4px 0; }
+  .step:last-child .step-line { display: none; }
+  .step-body { padding: 0 0 1.5rem 12px; flex: 1; }
+  .step-title { font-size: 13px; font-weight: 500; margin-bottom: 4px; padding-top: 4px; }
+  .step-desc { font-size: 12px; color: var(--text-mid); line-height: 1.6; margin-bottom: 8px; }
+
+  /* FAQ */
+  .faq-item { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  .faq-q { padding: 14px 16px; font-size: 13px; font-weight: 500; cursor: pointer; display: flex; justify-content: space-between; align-items: center; background: var(--bg-2); }
+  .faq-q:hover { background: var(--bg-3); }
+  .faq-arrow { font-size: 12px; color: var(--text-mid); transition: transform 0.2s; }
+  .faq-arrow.open { transform: rotate(180deg); }
+  .faq-a { padding: 14px 16px; font-size: 12px; color: var(--text-mid); line-height: 1.7; border-top: 1px solid var(--border); display: none; }
+  .faq-a.open { display: block; }
+
+  /* Effort table */
+  .effort-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 12px 0; }
+  .effort-table th { font-size: 10px; font-weight: 500; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.07em; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .effort-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); line-height: 1.5; vertical-align: top; }
+  .effort-table tr:last-child td { border-bottom: none; }
+  .effort-table tr:hover td { background: var(--bg-2); }
+  .effort-badge { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 4px; }
+
+  /* Two column layout */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mini-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .mini-card-title { font-size: 11px; font-weight: 500; color: var(--text-mid); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+
+  @media (max-width: 700px) {
+    .impact-grid, .pkg-grid, .two-col, .provider-options { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* Provider selector */
+  .provider-bar { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 1.25rem; }
+  .provider-bar-label { font-size: 10px; font-weight: 500; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .provider-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .prov-btn { background: var(--bg-3); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; cursor: pointer; text-align: left; font-family: var(--font-body); transition: all 0.15s; display: flex; flex-direction: column; gap: 3px; }
+  .prov-btn:hover { border-color: var(--border-mid); background: var(--bg-4); }
+  .prov-btn.active { border-color: var(--blue); background: var(--blue-dim); }
+  .prov-icon { font-size: 15px; color: var(--text-mid); margin-bottom: 3px; }
+  .prov-btn.active .prov-icon { color: var(--blue); }
+  .prov-name { font-size: 12px; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .prov-sub { font-size: 10px; color: var(--text-dim); }
+  .prov-btn.active .prov-sub { color: rgba(88,166,255,0.6); }
+  .prov-rec { font-size: 9px; font-weight: 500; color: var(--teal); background: var(--teal-dim); border-radius: 3px; padding: 1px 6px; display: inline-block; margin-top: 2px; width: fit-content; }
+  .prov-info-bar { border-radius: 8px; padding: 11px 16px; margin-bottom: 1.25rem; border: 1px solid; display: flex; gap: 0; flex-wrap: wrap; }
+  .prov-info-cell { padding: 0 20px 0 0; margin-right: 20px; border-right: 1px solid; flex-shrink: 0; }
+  .prov-info-cell:last-child { border-right: none; margin-right: 0; }
+  .prov-info-key { font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; opacity: 0.6; }
+  .prov-info-val { font-size: 12px; font-weight: 500; font-family: var(--font-mono); }
+  .prov-info-note { font-size: 11px; margin-top: 6px; line-height: 1.5; opacity: 0.75; width: 100%; padding-top: 8px; border-top: 1px solid; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">Technical Deep-Dive — AI Agent Implementation</div>
+    <div class="header-sub">Semantic Kernel + Azure OpenAI on .NET — for technical audiences</div>
+  </div>
+  <div class="header-badge">.NET 6+ · C# · Semantic Kernel</div>
+</div>
+
+<div class="tabbar">
+  <button class="tab active" onclick="switchTab(0,this)"><span class="tab-dot" style="background:#58a6ff"></span>What changes</button>
+  <button class="tab" onclick="switchTab(1,this)"><span class="tab-dot" style="background:#3fb950"></span>Setup steps</button>
+  <button class="tab" onclick="switchTab(2,this)"><span class="tab-dot" style="background:#bc8cff"></span>Tool pattern</button>
+  <button class="tab" onclick="switchTab(3,this)"><span class="tab-dot" style="background:#e3b341"></span>Orchestrator</button>
+  <button class="tab" onclick="switchTab(4,this)"><span class="tab-dot" style="background:#f85149"></span>Integrations</button>
+  <button class="tab" onclick="switchTab(5,this)"><span class="tab-dot" style="background:#8b949e"></span>Tech FAQ</button>
+</div>
+
+<div class="main">
+<div class="content">
+
+<!-- PANEL 0: WHAT CHANGES -->
+<div class="panel active" id="panel-0">
+  <div class="sec-title">What changes in your existing solution</div>
+  <div class="sec-sub">The agent layer adds one new project and two attributes per service method. Everything else — Angular UI, SQL Server, Workday connector, existing business logic — stays exactly as it is.</div>
+
+  <div class="impact-grid">
+    <div class="impact-card" style="background:var(--teal-dim);border-color:#1f5c2a">
+      <div class="impact-title" style="color:var(--teal)">New — one project</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--teal)">+</span>YourApp.Agent project</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--teal)">+</span>Plugin wrapper classes</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--teal)">+</span>AgentKernelBuilder.cs</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--teal)">+</span>RecruitmentAgentService.cs</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--teal)">+</span>One new API endpoint</div>
+    </div>
+    <div class="impact-card" style="background:var(--amber-dim);border-color:#5c3d00">
+      <div class="impact-title" style="color:var(--amber)">Modified — lightly</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--amber)">~</span>BenchQueryService — 2 attributes</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--amber)">~</span>ResumeFormatterService — 2 attributes</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--amber)">~</span>NotificationService — 2 attributes</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--amber)">~</span>Program.cs — DI registration</div>
+      <div class="impact-item"><span class="impact-icon" style="color:var(--amber)">~</span>appsettings.json — Azure config</div>
+    </div>
+    <div class="impact-card" style="background:var(--bg-2);border-color:var(--border)">
+      <div class="impact-title" style="color:var(--text-dim)">Untouched</div>
+      <div class="impact-item"><span class="impact-icon">–</span>Angular UI — zero changes</div>
+      <div class="impact-item"><span class="impact-icon">–</span>SQL Server schema</div>
+      <div class="impact-item"><span class="impact-icon">–</span>Workday connector logic</div>
+      <div class="impact-item"><span class="impact-icon">–</span>All business logic methods</div>
+      <div class="impact-item"><span class="impact-icon">–</span>Infrastructure and repositories</div>
+    </div>
+  </div>
+
+  <div class="sec-title">Solution structure</div>
+  <div class="sec-sub">Green items are new. Amber items have minor additions. Grey items are untouched.</div>
+  <div class="file-tree">
+<span style="color:var(--text-mid)">YourApp.sln</span>
+│
+├── <span class="ft-unchanged">YourApp.Web/</span> <span class="ft-label skip">no change</span>
+│   └── <span class="ft-unchanged">src/app/  (Angular)</span>
+│
+├── <span class="ft-modified">YourApp.API/</span> <span class="ft-label mod">minor change</span>
+│   ├── <span class="ft-unchanged">Controllers/RecruitmentController.cs</span>
+│   │   └── <span class="ft-modified">+ ProcessJobRequirement() endpoint</span>
+│   └── <span class="ft-unchanged">Program.cs</span>
+│       └── <span class="ft-modified">+ agent service DI registration</span>
+│
+├── <span class="ft-modified">YourApp.Core/</span> <span class="ft-label mod">2 attributes per method</span>
+│   └── Services/
+│       ├── <span class="ft-modified">BenchQueryService.cs</span>      <span style="color:var(--amber)">← [KernelFunction] added</span>
+│       ├── <span class="ft-modified">ResumeFormatterService.cs</span>  <span style="color:var(--amber)">← [KernelFunction] added</span>
+│       └── <span class="ft-modified">NotificationService.cs</span>     <span style="color:var(--amber)">← [KernelFunction] added</span>
+│
+├── <span class="ft-new">YourApp.Agent/</span>  <span class="ft-label new">new project</span>
+│   ├── <span class="ft-new">Plugins/</span>
+│   │   ├── <span class="ft-new">BenchQueryPlugin.cs</span>
+│   │   ├── <span class="ft-new">ResumeFormatterPlugin.cs</span>
+│   │   └── <span class="ft-new">NotificationPlugin.cs</span>
+│   ├── <span class="ft-new">Services/</span>
+│   │   ├── <span class="ft-new">RecruitmentAgentService.cs</span>
+│   │   └── <span class="ft-new">AnonymiserService.cs</span>
+│   └── <span class="ft-new">AgentKernelBuilder.cs</span>
+│
+└── <span class="ft-unchanged">YourApp.Infrastructure/</span> <span class="ft-label skip">no change</span>
+    ├── <span class="ft-unchanged">Data/AppDbContext.cs</span>
+    └── <span class="ft-unchanged">Repositories/</span>
+  </div>
+
+  <div class="sec-title" style="margin-top:1.5rem">Effort estimate</div>
+  <table class="effort-table">
+    <thead><tr><th>Task</th><th>Who</th><th>Effort</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Add 3 NuGet packages</td><td>Any .NET dev</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">1 hour</span></td><td>Package manager or CLI</td></tr>
+      <tr><td>Azure OpenAI resource setup</td><td>Azure admin</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">1 day</span></td><td>Requires Azure subscription with OpenAI access enabled</td></tr>
+      <tr><td>Decorate existing service methods</td><td>.NET dev</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">2–3 days</span></td><td>2 attributes per method. 3 services.</td></tr>
+      <tr><td>Create Plugin wrapper classes</td><td>.NET dev</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">1–2 days</span></td><td>Thin wrappers — no new logic written</td></tr>
+      <tr><td>Build agent orchestrator</td><td>.NET dev + AI knowledge</td><td><span class="effort-badge" style="background:var(--amber-dim);color:var(--amber)">3–5 days</span></td><td>Core of the implementation — prompt design + chain logic</td></tr>
+      <tr><td>PII anonymiser service</td><td>.NET dev</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">1–2 days</span></td><td>Simple mapping — strip name/contact, retain attributes</td></tr>
+      <tr><td>Angular UI changes</td><td>Angular dev</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">3–5 days</span></td><td>Shortlist review component + approval flow</td></tr>
+      <tr><td>Email trigger setup</td><td>.NET / Azure dev</td><td><span class="effort-badge" style="background:var(--teal-dim);color:var(--teal)">1–2 days</span></td><td>Azure Logic App watching shared Outlook mailbox</td></tr>
+      <tr><td><strong>Phase 1 total</strong></td><td>Small team</td><td><span class="effort-badge" style="background:var(--blue-dim);color:var(--blue)">3–4 weeks</span></td><td>Focused sprint. One developer + one Azure admin.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- PANEL 1: SETUP STEPS -->
+<div class="panel" id="panel-1">
+  <div class="sec-title">Step-by-step setup guide</div>
+  <div class="sec-sub">Select your AI provider first — packages, configuration, and the kernel builder update automatically. Steps 4 and 5 are identical for all providers.</div>
+
+  <!-- Provider selector -->
+  <div class="provider-bar">
+    <div class="provider-bar-label">Select AI provider</div>
+    <div class="provider-options">
+      <button class="prov-btn active" onclick="setProvider('azure',this)">
+        <span class="prov-icon">☁</span>
+        <span class="prov-name">Azure OpenAI</span>
+        <span class="prov-sub">Microsoft Azure</span>
+        <span class="prov-rec">Recommended</span>
+      </button>
+      <button class="prov-btn" onclick="setProvider('bedrock',this)">
+        <span class="prov-icon">◈</span>
+        <span class="prov-name">AWS Bedrock</span>
+        <span class="prov-sub">Amazon Web Services</span>
+      </button>
+      <button class="prov-btn" onclick="setProvider('vertex',this)">
+        <span class="prov-icon">◇</span>
+        <span class="prov-name">Google Vertex AI</span>
+        <span class="prov-sub">Google Cloud</span>
+      </button>
+      <button class="prov-btn" onclick="setProvider('ollama',this)">
+        <span class="prov-icon">⬡</span>
+        <span class="prov-name">Ollama</span>
+        <span class="prov-sub">On-premise / no cloud</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Provider info bar -->
+  <div class="prov-info-bar" id="prov-info-bar"></div>
+
+  <div class="steps">
+
+    <!-- STEP 1: PACKAGES — dynamic -->
+    <div class="step">
+      <div class="step-left"><div class="step-circle" style="background:var(--blue-dim);color:var(--blue);border:1px solid #1c3d6e">1</div><div class="step-line"></div></div>
+      <div class="step-body">
+        <div class="step-title">Install NuGet packages</div>
+        <div class="step-desc" id="step1-desc">Add to YourApp.Agent project.</div>
+        <div class="pkg-grid" id="step1-packages"></div>
+      </div>
+    </div>
+
+    <!-- STEP 2: CONFIG — dynamic -->
+    <div class="step">
+      <div class="step-left"><div class="step-circle" style="background:var(--blue-dim);color:var(--blue);border:1px solid #1c3d6e">2</div><div class="step-line"></div></div>
+      <div class="step-body">
+        <div class="step-title" id="step2-title">Add configuration</div>
+        <div class="step-desc" id="step2-desc">Add to appsettings.json. Never commit secrets.</div>
+        <div id="step2-code"></div>
+        <div class="inline-note warn" id="step2-note"></div>
+      </div>
+    </div>
+
+    <!-- STEP 3: KERNEL BUILDER — dynamic -->
+    <div class="step">
+      <div class="step-left"><div class="step-circle" style="background:var(--blue-dim);color:var(--blue);border:1px solid #1c3d6e">3</div><div class="step-line"></div></div>
+      <div class="step-body">
+        <div class="step-title">Build the Kernel — the agent's brain</div>
+        <div class="step-desc">AgentKernelBuilder.cs wires the LLM to your existing plugin services. Only this file changes between providers.</div>
+        <div id="step3-code"></div>
+      </div>
+    </div>
+
+    <!-- STEP 4: PROGRAM.CS — same for all providers -->
+    <div class="step">
+      <div class="step-left"><div class="step-circle" style="background:var(--blue-dim);color:var(--blue);border:1px solid #1c3d6e">4</div><div class="step-line"></div></div>
+      <div class="step-body">
+        <div class="step-title">Register in Program.cs <span style="font-size:10px;font-weight:400;color:var(--text-dim);margin-left:6px">— same for all providers</span></div>
+        <div class="step-desc">Add to the DI container alongside existing services. No structural change needed.</div>
+        <div class="code-wrap">
+          <div class="code-header"><span class="code-filename">Program.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">// Existing registrations stay as-is
+builder.Services.AddScoped&lt;IBenchQueryService, BenchQueryService&gt;();
+builder.Services.AddScoped&lt;IResumeFormatterService, ResumeFormatterService&gt;();
+builder.Services.AddScoped&lt;INotificationService, NotificationService&gt;();
+
+// Add these — new agent layer registrations
+builder.Services.AddScoped&lt;BenchQueryPlugin&gt;();
+builder.Services.AddScoped&lt;ResumeFormatterPlugin&gt;();
+builder.Services.AddScoped&lt;NotificationPlugin&gt;();
+builder.Services.AddScoped&lt;AnonymiserService&gt;();
+builder.Services.AddScoped&lt;RecruitmentAgentService&gt;();
+builder.Services.AddSingleton(sp =&gt;
+    AgentKernelBuilder.Build(
+        sp.GetRequiredService&lt;IConfiguration&gt;(),
+        sp
+    )
+);</code></pre>
+        </div>
+        <div class="inline-note success">Kernel registered as Singleton — stateless and safe to share across requests. Identical regardless of provider.</div>
+      </div>
+    </div>
+
+    <!-- STEP 5: CONTROLLER — same for all providers -->
+    <div class="step">
+      <div class="step-left"><div class="step-circle" style="background:var(--blue-dim);color:var(--blue);border:1px solid #1c3d6e">5</div><div class="step-line"></div></div>
+      <div class="step-body">
+        <div class="step-title">Add the API endpoint <span style="font-size:10px;font-weight:400;color:var(--text-dim);margin-left:6px">— same for all providers</span></div>
+        <div class="step-desc">One new action in your existing recruitment controller. The Angular UI calls this.</div>
+        <div class="code-wrap">
+          <div class="code-header"><span class="code-filename">RecruitmentController.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">[ApiController]
+[Route("api/[controller]")]
+public class RecruitmentController : ControllerBase
+{
+    private readonly RecruitmentAgentService _agentService;
+
+    public RecruitmentController(RecruitmentAgentService agentService)
+    {
+        _agentService = agentService;
+    }
+
+    // Existing endpoints stay unchanged...
+
+    // New endpoint — triggers the agent pipeline
+    [HttpPost("process-jd")]
+    public async Task&lt;IActionResult&gt; ProcessJobRequirement(
+        [FromBody] ProcessJdRequest request)
+    {
+        var shortlist = await _agentService.ProcessJobRequirement(
+            request.JdText,
+            request.JobRequisitionId
+        );
+
+        return Ok(shortlist);
+    }
+}</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-left"><div class="step-circle" style="background:var(--teal-dim);color:var(--teal);border:1px solid #1a4020">✓</div></div>
+      <div class="step-body">
+        <div class="step-title" style="color:var(--teal)">Setup complete</div>
+        <div class="step-desc" id="step-complete-desc">The kernel is wired, plugins are registered, and the endpoint is live. Next: decorate existing services and build the orchestrator.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PANEL 2: TOOL PATTERN -->
+<div class="panel" id="panel-2">
+  <div class="sec-title">The tool decorator pattern</div>
+  <div class="sec-sub">This is the entire change to existing service methods. Two attributes. Business logic is untouched.</div>
+
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">BenchQueryService.cs — before and after</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">// ─── BEFORE ─────────────────────────────────────────────────────
+// Existing service method — nothing changes inside
+public async Task&lt;List&lt;Employee&gt;&gt; GetAvailableEmployees(
+    string skills,
+    string location,
+    int maxNoticePeriod)
+{
+    return await _dbContext.Employees
+        .Where(e =&gt; e.IsOnBench
+            &amp;&amp; e.Location == location
+            &amp;&amp; e.NoticePeriodDays &lt;= maxNoticePeriod)
+        .ToListAsync();
+}
+
+
+// ─── AFTER ──────────────────────────────────────────────────────
+// Same method. Two attributes added. Nothing else changes.
+
+[KernelFunction("query_bench_pool")]
+[Description("Find available employees from bench pool. Returns " +
+             "candidates matching skills, location, and notice period.")]
+public async Task&lt;List&lt;Employee&gt;&gt; GetAvailableEmployees(
+    [Description("Required skills as comma-separated list e.g. Java,Spring Boot")]
+    string skills,
+
+    [Description("City name e.g. Pune, Mumbai, Bangalore")]
+    string location,
+
+    [Description("Maximum notice period in days")]
+    int maxNoticePeriod)
+{
+    // Exact same logic — not a single line changed
+    return await _dbContext.Employees
+        .Where(e =&gt; e.IsOnBench
+            &amp;&amp; e.Location == location
+            &amp;&amp; e.NoticePeriodDays &lt;= maxNoticePeriod)
+        .ToListAsync();
+}</code></pre>
+  </div>
+
+  <div class="inline-note">The Description attributes are what the agent reads to decide when and how to call this method. Write them as you would describe the function to a new team member.</div>
+
+  <div class="sec-title" style="margin-top:1.5rem">Plugin wrapper class</div>
+  <div class="sec-sub">The plugin is a thin wrapper that connects your existing service to the agent. No business logic lives here.</div>
+
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">BenchQueryPlugin.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">// YourApp.Agent/Plugins/BenchQueryPlugin.cs
+
+public class BenchQueryPlugin
+{
+    private readonly IBenchQueryService _benchService;
+    private readonly AnonymiserService _anonymiser;
+
+    public BenchQueryPlugin(
+        IBenchQueryService benchService,
+        AnonymiserService anonymiser)
+    {
+        _benchService = benchService;
+        _anonymiser = anonymiser;
+    }
+
+    [KernelFunction("query_bench_pool")]
+    [Description("Query available bench employees. Returns anonymised " +
+                 "profiles with skills, location, experience, notice period.")]
+    public async Task&lt;string&gt; QueryBenchPool(
+        [Description("Required skills comma-separated")] string skills,
+        [Description("Target city")] string location,
+        [Description("Max notice period days")] int maxNoticePeriodDays)
+    {
+        // Call existing service
+        var employees = await _benchService.GetAvailableEmployees(
+            skills, location, maxNoticePeriodDays);
+
+        // Anonymise before returning to agent — PII never leaves .NET
+        var anonymised = employees
+            .Select(e =&gt; _anonymiser.Anonymise(e))
+            .ToList();
+
+        // Return as JSON string — agent reads this
+        return JsonSerializer.Serialize(anonymised);
+    }
+}</code></pre>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">ResumeFormatterPlugin.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">// YourApp.Agent/Plugins/ResumeFormatterPlugin.cs
+
+public class ResumeFormatterPlugin
+{
+    private readonly IResumeFormatterService _formatter;
+
+    public ResumeFormatterPlugin(IResumeFormatterService formatter)
+    {
+        _formatter = formatter;
+    }
+
+    [KernelFunction("format_resume")]
+    [Description("Convert a raw resume to Synechron standard format. " +
+                 "Returns path to formatted document.")]
+    public async Task&lt;string&gt; FormatResume(
+        [Description("Internal employee ID")] int employeeId,
+        [Description("Target format: synechron_standard or synechron_technical")]
+        string format = "synechron_standard")
+    {
+        var outputPath = await _formatter.ConvertToSynechronFormat(
+            employeeId, format);
+
+        return $"Resume formatted successfully. Output: {outputPath}";
+    }
+}
+
+
+// YourApp.Agent/Plugins/NotificationPlugin.cs
+
+public class NotificationPlugin
+{
+    private readonly INotificationService _notifier;
+
+    public NotificationPlugin(INotificationService notifier)
+    {
+        _notifier = notifier;
+    }
+
+    [KernelFunction("notify_resource_manager")]
+    [Description("Send shortlist notification to resource manager " +
+                 "via MS Teams and email.")]
+    public async Task&lt;string&gt; NotifyResourceManager(
+        [Description("Resource manager email")] string managerEmail,
+        [Description("JSON shortlist summary")] string shortlistJson)
+    {
+        await _notifier.SendShortlistNotification(managerEmail, shortlistJson);
+        return $"Notification sent to {managerEmail}";
+    }
+}</code></pre>
+  </div>
+</div>
+
+<!-- PANEL 3: ORCHESTRATOR -->
+<div class="panel" id="panel-3">
+  <div class="sec-title">The agent orchestrator — full pipeline</div>
+  <div class="sec-sub">RecruitmentAgentService chains four steps. The agent decides which tools to call at each step using AutoInvokeKernelFunctions.</div>
+
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">RecruitmentAgentService.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">public class RecruitmentAgentService
+{
+    private readonly Kernel _kernel;
+    private readonly ILogger&lt;RecruitmentAgentService&gt; _logger;
+
+    // AutoInvokeKernelFunctions tells the agent it can call
+    // any registered plugin tool automatically
+    private readonly OpenAIPromptExecutionSettings _autoSettings = new()
+    {
+        ToolCallBehavior = ToolCallBehavior.AutoInvokeKernelFunctions
+    };
+
+    public RecruitmentAgentService(
+        Kernel kernel,
+        ILogger&lt;RecruitmentAgentService&gt; logger)
+    {
+        _kernel = kernel;
+        _logger = logger;
+    }
+
+    public async Task&lt;ShortlistResult&gt; ProcessJobRequirement(
+        string jdText,
+        string jobRequisitionId)
+    {
+        _logger.LogInformation("Starting agent pipeline for JR: {JrId}",
+            jobRequisitionId);
+
+        // ── Step 1: Parse JD ──────────────────────────────────────
+        // Agent reads JD and returns structured fields as JSON
+        // No tools called here — pure reasoning over text
+        var parsedJd = await _kernel.InvokePromptAsync&lt;ParsedJobDescription&gt;(
+            """
+            Extract the following fields from this job description and
+            return as JSON: jobTitle, requiredSkills (array), location,
+            minExperienceYears, maxNoticePeriodDays, ctcRangeMin, ctcRangeMax.
+
+            Job Description:
+            {{$jd}}
+
+            Return only valid JSON. No explanation.
+            """,
+            new KernelArguments { ["jd"] = jdText }
+        );
+
+        _logger.LogInformation("JD parsed. Role: {Title}, Skills: {Skills}",
+            parsedJd.JobTitle,
+            string.Join(", ", parsedJd.RequiredSkills));
+
+
+        // ── Step 2: Match candidates ──────────────────────────────
+        // Agent AUTONOMOUSLY calls QueryBenchPool tool with the right
+        // parameters from parsedJd. You do not write the tool call —
+        // the agent decides to do it.
+        var matchResponse = await _kernel.InvokePromptAsync(
+            """
+            You are a recruitment matching agent.
+            Find the best available candidates for this role.
+
+            Role requirements:
+            - Skills: {{$skills}}
+            - Location: {{$location}}
+            - Min experience: {{$experience}} years
+            - Max notice period: {{$notice}} days
+            - CTC range: {{$ctcMin}} to {{$ctcMax}} LPA
+
+            Query the bench pool and score each candidate (0-100) based on:
+            - Skill match (60% weight)
+            - Location match (20% weight)
+            - Notice period fit (10% weight)
+            - CTC fit (10% weight)
+
+            Return top 5 candidates as a ranked JSON array with scores
+            and reasoning. Flag any candidates with conflicts.
+            """,
+            new KernelArguments
+            {
+                ["skills"]     = string.Join(", ", parsedJd.RequiredSkills),
+                ["location"]   = parsedJd.Location,
+                ["experience"] = parsedJd.MinExperienceYears.ToString(),
+                ["notice"]     = parsedJd.MaxNoticePeriodDays.ToString(),
+                ["ctcMin"]     = parsedJd.CtcRangeMin.ToString(),
+                ["ctcMax"]     = parsedJd.CtcRangeMax.ToString()
+            },
+            executionSettings: _autoSettings  // agent calls bench query tool here
+        );
+
+
+        // ── Step 3: Generate shortlist report ────────────────────
+        var shortlistJson = await _kernel.InvokePromptAsync(
+            """
+            Generate a formatted shortlist report from these candidate results.
+            Include for each candidate: rank, anonymised profile summary,
+            match score, matched skills, missing skills, and any conflict flags.
+
+            Candidates: {{$candidates}}
+
+            Return as structured JSON matching ShortlistResult schema.
+            """,
+            new KernelArguments
+            {
+                ["candidates"] = matchResponse.ToString()
+            }
+        );
+
+
+        // ── Step 4: Notify resource manager ─────────────────────
+        // Agent calls NotifyResourceManager tool automatically
+        await _kernel.InvokePromptAsync(
+            """
+            The shortlist for job requisition {{$jrId}} is ready.
+            Notify the resource manager with a summary of the top candidates.
+            Shortlist: {{$shortlist}}
+            """,
+            new KernelArguments
+            {
+                ["jrId"]      = jobRequisitionId,
+                ["shortlist"] = shortlistJson.ToString()
+            },
+            executionSettings: _autoSettings  // agent calls notify tool here
+        );
+
+        _logger.LogInformation("Agent pipeline complete for JR: {JrId}",
+            jobRequisitionId);
+
+        return JsonSerializer.Deserialize&lt;ShortlistResult&gt;(
+            shortlistJson.ToString());
+    }
+}</code></pre>
+  </div>
+
+  <div class="inline-note">AutoInvokeKernelFunctions is the key. You tell the agent what the goal is in plain English. It decides which tool to call, when to call it, and what parameters to pass. You do not write tool-calling logic manually.</div>
+</div>
+
+<!-- PANEL 4: INTEGRATIONS -->
+<div class="panel" id="panel-4">
+  <div class="sec-title">Integration patterns</div>
+  <div class="sec-sub">Workday connector, PII anonymiser, and the email trigger. Each is a self-contained component.</div>
+
+  <div class="sec-title" style="font-size:13px;margin-bottom:6px">Workday integration</div>
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">WorkdayPlugin.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">// Wraps your EXISTING Workday connector — no new Workday logic written
+
+public class WorkdayPlugin
+{
+    private readonly IWorkdayConnector _workday;
+
+    public WorkdayPlugin(IWorkdayConnector workday)
+    {
+        _workday = workday;
+    }
+
+    [KernelFunction("create_job_requisition")]
+    [Description("Create a new job requisition in Workday from JD details. " +
+                 "Returns the new Workday JR ID.")]
+    public async Task&lt;string&gt; CreateJobRequisition(
+        [Description("Job title")] string title,
+        [Description("Required skills comma-separated")] string skills,
+        [Description("Location city")] string location,
+        [Description("Maximum CTC budget in LPA")] decimal maxCtcLpa)
+    {
+        var jr = await _workday.CreateRequisitionAsync(new WorkdayJR
+        {
+            Title    = title,
+            Skills   = skills.Split(',').Select(s =&gt; s.Trim()).ToArray(),
+            Location = location,
+            Budget   = maxCtcLpa
+        });
+
+        return $"JR created. Workday ID: {jr.RequisitionId}. " +
+               $"Status: {jr.Status}";
+    }
+
+    [KernelFunction("update_candidate_status")]
+    [Description("Update candidate application status in Workday ATS.")]
+    public async Task&lt;string&gt; UpdateCandidateStatus(
+        [Description("Workday candidate ID")] string candidateId,
+        [Description("New status: shortlisted, interviewed, offered, rejected")]
+        string status,
+        [Description("Optional notes")] string notes = "")
+    {
+        await _workday.UpdateApplicationStatusAsync(candidateId, status, notes);
+        return $"Status updated for candidate {candidateId}: {status}";
+    }
+}</code></pre>
+  </div>
+
+  <div class="sec-title" style="font-size:13px;margin-bottom:6px;margin-top:1.5rem">PII anonymiser</div>
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">AnonymiserService.cs</span><span class="code-lang">C#</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-csharp">// PII is stripped HERE — before any data reaches the agent or LLM
+// The agent sees only AnonymisedProfile — never the real Employee record
+
+public class AnonymiserService
+{
+    public AnonymisedProfile Anonymise(Employee employee)
+    {
+        return new AnonymisedProfile
+        {
+            // Internal reference — never shown to LLM
+            // Used to map scores back to real candidate after agent returns
+            InternalId    = employee.EmployeeId,
+
+            // Safe attributes — no identity information
+            Skills        = employee.Skills,
+            ExperienceYrs = employee.TotalExperienceYears,
+            LocationCity  = employee.City,             // city only, no address
+            NoticePeriod  = employee.NoticePeriodDays,
+            CtcBand       = BandCtc(employee.CurrentCtcLpa), // "15-18 LPA" not exact
+            IsAvailable   = employee.IsOnBench,
+            AvailableFrom = employee.AvailableFromDate
+        };
+    }
+
+    // Map exact salary to a band — never send exact figure to LLM
+    private string BandCtc(decimal ctc) =&gt; ctc switch
+    {
+        &lt; 8   =&gt; "Under 8 LPA",
+        &lt; 12  =&gt; "8-12 LPA",
+        &lt; 18  =&gt; "12-18 LPA",
+        &lt; 25  =&gt; "18-25 LPA",
+        &lt; 35  =&gt; "25-35 LPA",
+        _     =&gt; "35+ LPA"
+    };
+}
+
+// How scores are mapped back to real candidates in the pipeline
+public ShortlistItem MapToRealCandidate(
+    AnonymisedProfile profile,
+    float score,
+    string reasoning)
+{
+    // employeeId was retained in InternalId — used only here to look up real name
+    var realEmployee = _employeeRepo.GetById(profile.InternalId);
+
+    return new ShortlistItem
+    {
+        EmployeeId   = realEmployee.EmployeeId,
+        Name         = realEmployee.FullName,      // real name shown to recruiter
+        Score        = score,
+        Reasoning    = reasoning,
+        Skills       = profile.Skills,
+        IsAvailable  = profile.IsAvailable
+    };
+}</code></pre>
+  </div>
+
+  <div class="sec-title" style="font-size:13px;margin-bottom:6px;margin-top:1.5rem">Email trigger — Azure Logic App</div>
+  <div class="code-wrap">
+    <div class="code-header"><span class="code-filename">Email trigger flow — Logic App configuration</span><span class="code-lang">JSON</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<pre><code class="language-json">{
+  "definition": {
+    "triggers": {
+      "When_a_new_email_arrives": {
+        "type": "ApiConnection",
+        "inputs": {
+          "host": { "connection": { "name": "office365" } },
+          "method": "get",
+          "path": "/Mail/OnNewEmail",
+          "queries": {
+            "folderPath": "Inbox",
+            "to": "recruitment-jd@yourcompany.com",
+            "importance": "Any",
+            "fetchOnlyWithAttachment": false
+          }
+        }
+      }
+    },
+    "actions": {
+      "Call_ProcessJD_API": {
+        "type": "Http",
+        "inputs": {
+          "method": "POST",
+          "uri": "https://yourapp.azurewebsites.net/api/recruitment/process-jd",
+          "headers": { "Authorization": "Bearer @{variables('apiToken')}" },
+          "body": {
+            "jdText": "@{triggerBody()?['Body']}",
+            "subject": "@{triggerBody()?['Subject']}",
+            "senderEmail": "@{triggerBody()?['From']}"
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
+  </div>
+</div>
+
+<!-- PANEL 5: FAQ -->
+<div class="panel" id="panel-5">
+  <div class="sec-title">Technical FAQ</div>
+  <div class="sec-sub">Common questions from .NET developers and architects. Click to expand.</div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Does Semantic Kernel work with .NET Framework 4.x?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">No. Semantic Kernel requires .NET 6 or higher. If the application is on .NET Framework 4.x, the team has two options: upgrade the agent project target to .NET 6 and run it as a separate service, or use the OpenAI REST API directly with HttpClient — which is more work but avoids the framework dependency. Upgrading the full application to .NET 6 is the cleanest long-term path.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">What model should we use — GPT-4o or GPT-3.5-turbo?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">For recruitment matching, use GPT-4o. Resume matching and skill gap analysis require the model to understand context and nuance — GPT-3.5-turbo produces noticeably weaker matching quality on complex JDs. GPT-4o is more expensive per call but the improvement in matching accuracy is significant enough to justify it. Start with GPT-4o and benchmark quality before considering downgrading for cost reasons.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">How do we handle token limits? Long resumes may exceed context window.<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">GPT-4o has a 128k token context window which handles most resumes comfortably. If you are sending large batches of resumes in one call, use the anonymised structured profile approach (Panel 4) — it compresses each candidate to under 200 tokens. For very large bench pools, process in batches of 20-30 candidates and aggregate the scores. Semantic Kernel has built-in chunking utilities for this pattern.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Can the agent call stored procedures or is it only REST APIs?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">The agent calls .NET methods — it does not care what those methods do internally. Your plugin methods can call stored procedures, Entity Framework queries, raw SQL, REST APIs, or anything else your existing services already use. The agent only sees the method signature and description. It is entirely agnostic to what happens inside the method.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">How do we ensure the agent does not hallucinate candidate names or scores?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">Structure the output. Instead of asking the agent for a free-text response, specify the exact JSON schema you want back. The agent returns structured JSON, your .NET code deserialises it and validates the fields. Candidate names never come from the agent — they come from your database via the InternalId mapping. The agent only generates scores and reasoning text, never identity data. Add a validation layer that rejects any agent response where a score is outside 0-100 or a required field is missing.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">What happens if the Azure OpenAI API is down? How do we handle failures?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">Wrap all agent calls in try-catch and implement a retry policy using Polly. For Phase 1, fall back gracefully — if the agent fails, log the error and flag the JR for manual processing. Do not let the agent pipeline block the recruiter workflow. Semantic Kernel has built-in retry support via IKernelBuilder and you can configure exponential backoff. In production, also set up Azure OpenAI in two regions and failover between them.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">Can we test the agent without calling Azure OpenAI — to avoid costs during development?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">Yes. Semantic Kernel supports mock kernel implementations for unit testing. For integration tests, set up a separate Azure OpenAI resource with a development quota. You can also use Ollama locally with a small open-source model like Mistral — quality will be lower but it is free and runs offline. Wire the kernel builder to check an environment variable and swap between Azure OpenAI and a local Ollama endpoint based on the environment.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">How is the audit trail implemented for AI decisions?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">Log every agent invocation and response to a dedicated AgentAuditLog table in SQL Server. Store: timestamp, JR ID, input hash, model used, raw response, parsed output, and the recruiter action taken (approved/rejected). Semantic Kernel exposes filter hooks (IPromptRenderFilter, IFunctionInvocationFilter) that let you intercept every call before and after execution — use these to write to the audit table without modifying the orchestrator logic.</div>
+  </div>
+
+  <div class="faq-item">
+    <div class="faq-q" onclick="toggleFaq(this)">What is the difference between Semantic Kernel, LangChain, and Azure AI Agent Service? Which should we use?<span class="faq-arrow">▼</span></div>
+    <div class="faq-a">Semantic Kernel is Microsoft's framework written in C# — it is the natural fit for a .NET team. LangChain is Python-first and would require running a separate Python service alongside the .NET application. Azure AI Agent Service is a fully managed cloud service with less code but less control and higher running cost. For a .NET team on Azure, Semantic Kernel is the clear recommendation — same language, same ecosystem, same DI patterns, hosted in the same application.</div>
+  </div>
+
+  <div class="two-col" style="margin-top:1.5rem">
+    <div class="mini-card">
+      <div class="mini-card-title">Minimum .NET version</div>
+      <div style="font-family:var(--font-mono);font-size:22px;color:var(--blue);margin-bottom:6px">.NET 6+</div>
+      <div style="font-size:12px;color:var(--text-mid);line-height:1.5">Semantic Kernel requires .NET 6 or higher. .NET 8 is recommended for best performance and LTS support.</div>
+    </div>
+    <div class="mini-card">
+      <div class="mini-card-title">Azure OpenAI — India regions</div>
+      <div style="font-size:13px;color:var(--teal);margin-bottom:6px;font-weight:500">Central India · South India</div>
+      <div style="font-size:12px;color:var(--text-mid);line-height:1.5">Both regions support GPT-4o. Data stays within India. Configure region in Azure portal before deployment.</div>
+    </div>
+    <div class="mini-card">
+      <div class="mini-card-title">Estimated API cost — Phase 1</div>
+      <div style="font-family:var(--font-mono);font-size:22px;color:var(--amber);margin-bottom:6px">~$0.02 per JD</div>
+      <div style="font-size:12px;color:var(--text-mid);line-height:1.5">Approximate cost for full pipeline (parse + match + report) using GPT-4o. 100 JDs per month ≈ $2–3.</div>
+    </div>
+    <div class="mini-card">
+      <div class="mini-card-title">Response time — full pipeline</div>
+      <div style="font-family:var(--font-mono);font-size:22px;color:var(--purple);margin-bottom:6px">8–15 sec</div>
+      <div style="font-size:12px;color:var(--text-mid);line-height:1.5">End-to-end for parse + match + report with 20-30 candidates. Run async — do not block the UI thread.</div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<script>
+hljs.highlightAll();
+
+function switchTab(i, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + i).classList.add('active');
+}
+
+function copyCode(btn) {
+  const pre = btn.closest('.code-wrap').querySelector('pre');
+  const text = pre.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function toggleFaq(el) {
+  const answer = el.nextElementSibling;
+  const arrow = el.querySelector('.faq-arrow');
+  const isOpen = answer.classList.contains('open');
+  answer.classList.toggle('open', !isOpen);
+  arrow.classList.toggle('open', !isOpen);
+}
+
+// ── PROVIDER CONFIGURATION DATA ─────────────────────────────────────────────
+
+const PROVIDERS = {
+  azure: {
+    name: 'Azure OpenAI',
+    model: 'gpt-4o',
+    region: 'Central India / South India',
+    cost: '~$0.02 / JD pipeline',
+    requirement: 'Azure subscription + OpenAI access enabled',
+    infoColor: { bg: '#1c2d3f', border: '#1c3d6e', text: '#58a6ff', noteText: '#8b949e', noteBorder: '#1c3d6e' },
+    note: 'Data stays within your Azure tenancy. Not used for training. Microsoft DPA covers compliance. Mumbai-equivalent latency from India regions.',
+    step1Desc: 'Three packages. Add to YourApp.Agent project.',
+    packages: [
+      { name: 'Microsoft.SemanticKernel', desc: 'Core agent framework. Orchestrates LLM calls and tool execution.', cmd: 'dotnet add package Microsoft.SemanticKernel' },
+      { name: 'Microsoft.SemanticKernel\n.Connectors.AzureOpenAI', desc: 'Azure OpenAI connector. Plugs directly into your Azure tenancy.', cmd: 'dotnet add package Microsoft.SemanticKernel.Connectors.AzureOpenAI' },
+      { name: 'Azure.AI.OpenAI', desc: 'Azure OpenAI SDK. Required dependency for the Semantic Kernel connector.', cmd: 'dotnet add package Azure.AI.OpenAI' }
+    ],
+    step2Title: 'Add Azure OpenAI configuration',
+    step2Desc: 'Add to appsettings.json. Use environment variables for secrets — never commit API keys.',
+    step2Note: 'ApiKey must be empty in appsettings.json. Set AZURE_OPENAI_KEY as an environment variable or use Azure Key Vault in production.',
+    configFile: 'appsettings.json',
+    configLang: 'json',
+    config: `{
+  "AzureOpenAI": {
+    "Endpoint": "https://your-resource.openai.azure.com/",
+    "DeploymentName": "gpt-4o",
+    "ApiKey": ""
+  }
+}`,
+    kernelFile: 'AgentKernelBuilder.cs',
+    kernel: `public static class AgentKernelBuilder
+{
+    public static Kernel Build(IConfiguration config, IServiceProvider services)
+    {
+        var builder = Kernel.CreateBuilder();
+
+        // Connect to Azure OpenAI — one line changes per provider
+        builder.AddAzureOpenAIChatCompletion(
+            deploymentName: config["AzureOpenAI:DeploymentName"],
+            endpoint: config["AzureOpenAI:Endpoint"],
+            apiKey: Environment.GetEnvironmentVariable("AZURE_OPENAI_KEY")
+        );
+
+        // Register plugins — identical for all providers
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;BenchQueryPlugin&gt;(), "BenchQuery");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;ResumeFormatterPlugin&gt;(), "ResumeFormatter");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;NotificationPlugin&gt;(), "Notifications");
+
+        return builder.Build();
+    }
+}`,
+    completeNote: 'Azure OpenAI setup complete. Submit your Azure OpenAI access request today — approval takes 1–7 business days.'
+  },
+
+  bedrock: {
+    name: 'AWS Bedrock',
+    model: 'claude-3-5-sonnet-20241022-v2:0',
+    region: 'Mumbai (ap-south-1)',
+    cost: '~$0.018 / JD pipeline',
+    requirement: 'AWS account + Bedrock model access enabled',
+    infoColor: { bg: '#2a1a00', border: '#5c3a00', text: '#e3b341', noteText: '#9c8060', noteBorder: '#5c3a00' },
+    note: 'Request Bedrock model access in ap-south-1 via AWS console before starting. Claude on Bedrock does not store data or use it for training. Covered by AWS BAA for enterprise compliance.',
+    step1Desc: 'Three packages. The Bedrock connector uses AWS SDK under the hood.',
+    packages: [
+      { name: 'Microsoft.SemanticKernel', desc: 'Core agent framework. Identical across all providers.', cmd: 'dotnet add package Microsoft.SemanticKernel' },
+      { name: 'Microsoft.SemanticKernel\n.Connectors.Amazon', desc: 'AWS Bedrock connector for Semantic Kernel.', cmd: 'dotnet add package Microsoft.SemanticKernel.Connectors.Amazon' },
+      { name: 'AWSSDK.BedrockRuntime', desc: 'AWS SDK for Bedrock Runtime. Required by the SK connector.', cmd: 'dotnet add package AWSSDK.BedrockRuntime' }
+    ],
+    step2Title: 'Add AWS Bedrock configuration',
+    step2Desc: 'AWS uses IAM credentials — not an API key. Configure AWS credentials via environment variables or IAM role if running on EC2/ECS.',
+    step2Note: 'Never hardcode AWS credentials. Use IAM roles in production — the application running on AWS picks credentials up automatically from the instance profile.',
+    configFile: 'appsettings.json',
+    configLang: 'json',
+    config: `{
+  "AWS": {
+    "Region": "ap-south-1",
+    "BedrockModelId": "anthropic.claude-3-5-sonnet-20241022-v2:0"
+  }
+}
+
+// Set credentials via environment variables — not in appsettings.json
+// AWS_ACCESS_KEY_ID=your_key
+// AWS_SECRET_ACCESS_KEY=your_secret
+// Or use IAM role on EC2/ECS (preferred for production)`,
+    kernelFile: 'AgentKernelBuilder.cs',
+    kernel: `public static class AgentKernelBuilder
+{
+    public static Kernel Build(IConfiguration config, IServiceProvider services)
+    {
+        var builder = Kernel.CreateBuilder();
+
+        // Connect to AWS Bedrock — Claude 3.5 Sonnet in Mumbai region
+        var bedrockClient = new AmazonBedrockRuntimeClient(
+            RegionEndpoint.APSouth1
+        );
+
+        builder.AddBedrockChatCompletionService(
+            modelId: config["AWS:BedrockModelId"],
+            bedrockRuntime: bedrockClient
+        );
+
+        // Register plugins — identical for all providers
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;BenchQueryPlugin&gt;(), "BenchQuery");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;ResumeFormatterPlugin&gt;(), "ResumeFormatter");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;NotificationPlugin&gt;(), "Notifications");
+
+        return builder.Build();
+    }
+}`,
+    completeNote: 'AWS Bedrock setup complete. Enable ap-south-1 Bedrock model access in your AWS console before running — it requires a manual request per model.'
+  },
+
+  vertex: {
+    name: 'Google Vertex AI',
+    model: 'gemini-1.5-pro',
+    region: 'asia-south1 (Mumbai)',
+    cost: '~$0.015 / JD pipeline',
+    requirement: 'GCP project + Vertex AI API enabled',
+    infoColor: { bg: '#1a2a1a', border: '#2a4a2a', text: '#3fb950', noteText: '#6a8a6a', noteBorder: '#2a4a2a' },
+    note: 'Best fit if the team is already on Google Workspace or GCP. Vertex AI integrates with Google IAM — the same identity management the team already uses. Enable the Vertex AI API in GCP console before starting.',
+    step1Desc: 'Three packages. The Google connector handles Vertex AI authentication via Google credentials.',
+    packages: [
+      { name: 'Microsoft.SemanticKernel', desc: 'Core agent framework. Identical across all providers.', cmd: 'dotnet add package Microsoft.SemanticKernel' },
+      { name: 'Microsoft.SemanticKernel\n.Connectors.Google', desc: 'Google Vertex AI connector for Semantic Kernel.', cmd: 'dotnet add package Microsoft.SemanticKernel.Connectors.Google' },
+      { name: 'Google.Cloud.AIPlatform.V1', desc: 'Google Cloud AI Platform SDK. Required by the SK connector.', cmd: 'dotnet add package Google.Cloud.AIPlatform.V1' }
+    ],
+    step2Title: 'Add Google Vertex AI configuration',
+    step2Desc: 'Vertex AI uses Google Application Default Credentials (ADC). Set up a service account key or use Workload Identity on GKE.',
+    step2Note: 'Never commit the service account JSON key file. Use GOOGLE_APPLICATION_CREDENTIALS environment variable pointing to the key file, or use Workload Identity on GKE/Cloud Run.',
+    configFile: 'appsettings.json',
+    configLang: 'json',
+    config: `{
+  "GoogleVertexAI": {
+    "ProjectId": "your-gcp-project-id",
+    "Location": "asia-south1",
+    "ModelId": "gemini-1.5-pro"
+  }
+}
+
+// Set credentials via environment variable — not in appsettings.json
+// GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account-key.json
+// Or use Workload Identity on GKE (preferred for production)`,
+    kernelFile: 'AgentKernelBuilder.cs',
+    kernel: `public static class AgentKernelBuilder
+{
+    public static Kernel Build(IConfiguration config, IServiceProvider services)
+    {
+        var builder = Kernel.CreateBuilder();
+
+        // Connect to Google Vertex AI — Gemini 1.5 Pro in Mumbai region
+        builder.AddVertexAIGeminiChatCompletion(
+            modelId: config["GoogleVertexAI:ModelId"],
+            location: config["GoogleVertexAI:Location"],
+            projectId: config["GoogleVertexAI:ProjectId"],
+            bearerTokenProvider: () =&gt; GetGoogleAccessToken()
+        );
+
+        // Register plugins — identical for all providers
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;BenchQueryPlugin&gt;(), "BenchQuery");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;ResumeFormatterPlugin&gt;(), "ResumeFormatter");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;NotificationPlugin&gt;(), "Notifications");
+
+        return builder.Build();
+    }
+
+    private static string GetGoogleAccessToken()
+    {
+        // Uses Application Default Credentials set via env variable
+        var credential = GoogleCredential.GetApplicationDefault()
+            .CreateScoped("https://www.googleapis.com/auth/cloud-platform");
+        return credential.UnderlyingCredential.GetAccessTokenForRequestAsync().Result;
+    }
+}`,
+    completeNote: 'Vertex AI setup complete. Enable the Vertex AI API in your GCP project console and configure a service account with Vertex AI User role before running.'
+  },
+
+  ollama: {
+    name: 'Ollama (On-Premise)',
+    model: 'llama3.1 or mistral',
+    region: 'Your own server — no cloud',
+    cost: '$0 API cost (infra cost only)',
+    requirement: 'Linux server. GPU recommended (NVIDIA T4 min)',
+    infoColor: { bg: '#2a1a2a', border: '#4a2a4a', text: '#bc8cff', noteText: '#8a6a8a', noteBorder: '#4a2a4a' },
+    note: 'No data leaves your network. No API costs. Trade-off: open-source models are weaker than GPT-4o on nuanced resume matching. Run a benchmark on real data before committing. Recommended: Llama 3.1 8B minimum, 70B for best quality.',
+    step1Desc: 'Two packages only. Ollama exposes an OpenAI-compatible API — no special connector needed.',
+    packages: [
+      { name: 'Microsoft.SemanticKernel', desc: 'Core agent framework. Identical across all providers.', cmd: 'dotnet add package Microsoft.SemanticKernel' },
+      { name: 'Microsoft.SemanticKernel\n.Connectors.OpenAI', desc: 'OpenAI-compatible connector. Ollama uses the same API format — no Ollama-specific package needed.', cmd: 'dotnet add package Microsoft.SemanticKernel.Connectors.OpenAI' },
+      { name: 'Ollama server setup', desc: 'Install on your Linux server. Pull the model. No .NET package — this runs separately on the server.', cmd: 'curl -fsSL https://ollama.ai/install.sh | sh\nollama pull llama3.1' }
+    ],
+    step2Title: 'Add Ollama server configuration',
+    step2Desc: 'Ollama runs as a local HTTP server on port 11434. Point the configuration at your internal server address.',
+    step2Note: 'No API key required for Ollama. If running on the same server as the .NET app use localhost. If on a separate server use the internal IP. Never expose Ollama to the public internet.',
+    configFile: 'appsettings.json',
+    configLang: 'json',
+    config: `{
+  "Ollama": {
+    "BaseUrl": "http://your-internal-server:11434",
+    "ModelId": "llama3.1"
+  }
+}
+
+// Recommended models by quality tier:
+// llama3.1:70b  — best quality, needs 40GB+ VRAM
+// llama3.1:8b   — good quality, needs 8GB VRAM
+// mistral:7b    — good quality, runs on CPU (slower)
+// phi3:mini     — basic quality, runs on CPU only`,
+    kernelFile: 'AgentKernelBuilder.cs',
+    kernel: `public static class AgentKernelBuilder
+{
+    public static Kernel Build(IConfiguration config, IServiceProvider services)
+    {
+        var builder = Kernel.CreateBuilder();
+
+        // Connect to Ollama — uses OpenAI-compatible API format
+        // No API key needed — Ollama runs on your own server
+        builder.AddOpenAIChatCompletion(
+            modelId: config["Ollama:ModelId"],
+            endpoint: new Uri(config["Ollama:BaseUrl"] + "/v1"),
+            apiKey: "ollama"  // Required by the connector but not validated by Ollama
+        );
+
+        // Register plugins — identical for all providers
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;BenchQueryPlugin&gt;(), "BenchQuery");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;ResumeFormatterPlugin&gt;(), "ResumeFormatter");
+        builder.Plugins.AddFromObject(services.GetRequiredService&lt;NotificationPlugin&gt;(), "Notifications");
+
+        return builder.Build();
+    }
+}`,
+    completeNote: 'Ollama setup complete. Before going live: run a benchmark comparing Ollama output vs GPT-4o on 10 real resumes. Present the quality difference to the team so the decision is data-driven.'
+  }
+};
+
+let currentProvider = 'azure';
+
+function setProvider(key, btn) {
+  currentProvider = key;
+  document.querySelectorAll('.prov-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderProvider(key);
+  // Re-highlight any new code blocks
+  document.querySelectorAll('#step1-packages pre code, #step2-code pre code, #step3-code pre code').forEach(el => {
+    delete el.dataset.highlighted;
+    hljs.highlightElement(el);
+  });
+}
+
+function renderProvider(key) {
+  const p = PROVIDERS[key];
+
+  // Info bar
+  const infoBar = document.getElementById('prov-info-bar');
+  infoBar.style.background = p.infoColor.bg;
+  infoBar.style.borderColor = p.infoColor.border;
+  infoBar.innerHTML = `
+    <div class="prov-info-cell" style="border-right-color:${p.infoColor.border}">
+      <div class="prov-info-key" style="color:${p.infoColor.text}">Model</div>
+      <div class="prov-info-val" style="color:${p.infoColor.text}">${p.model}</div>
+    </div>
+    <div class="prov-info-cell" style="border-right-color:${p.infoColor.border}">
+      <div class="prov-info-key" style="color:${p.infoColor.text}">India region</div>
+      <div class="prov-info-val" style="color:${p.infoColor.text}">${p.region}</div>
+    </div>
+    <div class="prov-info-cell" style="border-right-color:${p.infoColor.border}">
+      <div class="prov-info-key" style="color:${p.infoColor.text}">Est. cost</div>
+      <div class="prov-info-val" style="color:${p.infoColor.text}">${p.cost}</div>
+    </div>
+    <div class="prov-info-cell" style="border-right-color:${p.infoColor.border}">
+      <div class="prov-info-key" style="color:${p.infoColor.text}">Requirement</div>
+      <div class="prov-info-val" style="color:${p.infoColor.text};font-family:var(--font-body);font-size:11px">${p.requirement}</div>
+    </div>
+    <div class="prov-info-note" style="color:${p.infoColor.noteText};border-top-color:${p.infoColor.noteBorder}">${p.note}</div>`;
+
+  // Step 1: packages
+  document.getElementById('step1-desc').textContent = p.step1Desc;
+  document.getElementById('step1-packages').innerHTML = p.packages.map(pkg => `
+    <div class="pkg-card">
+      <div class="pkg-name">${pkg.name.replace('\n', '<br>')}</div>
+      <div class="pkg-desc">${pkg.desc}</div>
+      <code class="pkg-cmd" style="white-space:pre">${pkg.cmd}</code>
+    </div>`).join('');
+
+  // Step 2: config
+  document.getElementById('step2-title').textContent = p.step2Title;
+  document.getElementById('step2-desc').textContent = p.step2Desc;
+  document.getElementById('step2-note').textContent = p.step2Note;
+  document.getElementById('step2-code').innerHTML = `
+    <div class="code-wrap">
+      <div class="code-header">
+        <span class="code-filename">${p.configFile}</span>
+        <span class="code-lang">${p.configLang.toUpperCase()}</span>
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      </div>
+      <pre><code class="language-${p.configLang}">${escHtml(p.config)}</code></pre>
+    </div>`;
+
+  // Step 3: kernel builder
+  document.getElementById('step3-code').innerHTML = `
+    <div class="code-wrap">
+      <div class="code-header">
+        <span class="code-filename">${p.kernelFile}</span>
+        <span class="code-lang">C#</span>
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      </div>
+      <pre><code class="language-csharp">${escHtml(p.kernel)}</code></pre>
+    </div>`;
+
+  // Complete note
+  document.getElementById('step-complete-desc').textContent = p.completeNote;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Initialise with Azure on load
+renderProvider('azure');
+setTimeout(() => {
+  document.querySelectorAll('#step1-packages pre code, #step2-code pre code, #step3-code pre code').forEach(el => {
+    hljs.highlightElement(el);
+  });
+}, 100);</script>
+</body>
+</html>

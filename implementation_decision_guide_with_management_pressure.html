@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Decision Guide — AI Agent for Recruitment</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --bg3: #21262d; --bg4: #2d333b;
+    --text: #e6edf3; --text2: #8b949e; --text3: #484f58;
+    --border: #30363d; --border2: #3d444d;
+    --teal: #3fb950; --teal-dim: #12261a; --teal-b: #2d6a3f;
+    --blue: #58a6ff; --blue-dim: #111d2e; --blue-b: #1f4070;
+    --amber: #e3b341; --amber-dim: #251a00; --amber-b: #5c3d00;
+    --purple: #bc8cff; --purple-dim: #1e1535; --purple-b: #4a3580;
+    --red: #f85149; --red-dim: #2c0f0e; --red-b: #6b2020;
+    --coral: #ffa657; --coral-dim: #2a1700; --coral-b: #7a3800;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'SF Mono','Cascadia Code','Fira Code','Consolas',monospace;
+  }
+  html, body { min-height: 100%; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); }
+
+  /* ── Header ── */
+  .hdr { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 1rem 2rem; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; }
+  .hdr-l .hdr-title { font-size: 15px; font-weight: 500; }
+  .hdr-l .hdr-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .hdr-tabs { display: flex; gap: 2px; }
+  .htab { padding: 6px 16px; font-size: 12px; font-weight: 400; color: var(--text2); cursor: pointer; border: 1px solid transparent; border-radius: 6px; white-space: nowrap; background: none; font-family: var(--font); transition: all 0.15s; }
+  .htab:hover { color: var(--text); background: var(--bg3); }
+  .htab.active { color: var(--text); background: var(--bg3); border-color: var(--border2); font-weight: 500; }
+
+  /* ── Page ── */
+  .page { max-width: 1080px; margin: 0 auto; padding: 2rem; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Sec label ── */
+  .sec { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin: 2rem 0 1rem; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .sec:first-child { margin-top: 0; }
+
+  /* ── Note ── */
+  .note { background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid; border-radius: 0 6px 6px 0; padding: 10px 14px; font-size: 12px; color: var(--text2); line-height: 1.7; margin: 12px 0; }
+
+  /* ── Option cards ── */
+  .opt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 2rem; }
+  .opt { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+  .opt:hover { border-color: var(--border2); }
+  .opt.picked { box-shadow: 0 0 0 2px var(--blue); border-color: var(--blue); }
+  .opt-top { padding: 14px; border-bottom: 1px solid var(--border); }
+  .opt-num { font-size: 10px; font-weight: 500; padding: 2px 10px; border-radius: 20px; border: 1px solid; display: inline-block; margin-bottom: 8px; }
+  .opt-name { font-size: 14px; font-weight: 500; margin-bottom: 5px; }
+  .opt-tag { font-size: 11px; color: var(--text2); line-height: 1.5; }
+  .opt-phases { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .opt-phase { font-size: 11px; padding: 5px 8px; border-radius: 5px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.4; }
+  .opt-phase-num { font-weight: 500; white-space: nowrap; }
+  .opt-best { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; }
+
+  /* ── Journey timeline ── */
+  .journey { margin-bottom: 2rem; }
+  .journey-row { display: grid; grid-template-columns: 120px 1fr 1fr 1fr; gap: 0; border-bottom: 1px solid var(--border); }
+  .journey-row:last-child { border-bottom: none; }
+  .journey-head { display: grid; grid-template-columns: 120px 1fr 1fr 1fr; gap: 0; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px 8px 0 0; margin-bottom: 0; }
+  .jh-cell { padding: 10px 14px; font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; border-right: 1px solid var(--border); }
+  .jh-cell:last-child { border-right: none; }
+  .jr-label { padding: 12px 14px; font-size: 12px; font-weight: 500; border-right: 1px solid var(--border); background: var(--bg2); display: flex; align-items: center; }
+  .jr-cell { padding: 10px 14px; font-size: 12px; border-right: 1px solid var(--border); background: var(--bg); line-height: 1.6; }
+  .jr-cell:last-child { border-right: none; }
+  .jr-cell .lang { font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 4px; border: 1px solid; display: inline-block; margin-bottom: 5px; }
+  .jr-cell .detail { font-size: 11px; color: var(--text2); line-height: 1.5; }
+  .jr-cell .effort { font-size: 11px; font-weight: 500; margin-top: 5px; }
+  .journey-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 2rem; }
+
+  /* ── Inflection ── */
+  .inflection-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 2rem; }
+  .inf-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .inf-phase { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .inf-title { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+  .inf-desc { font-size: 12px; color: var(--text2); line-height: 1.7; }
+  .inf-opts { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+  .inf-opt { font-size: 11px; padding: 6px 10px; border-radius: 5px; border: 1px solid; line-height: 1.4; }
+
+  /* ── Effort table ── */
+  .etable { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 2rem; }
+  .etable th { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; padding: 8px 14px; text-align: left; border-bottom: 1px solid var(--border2); background: var(--bg2); }
+  .etable td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text2); line-height: 1.5; vertical-align: top; }
+  .etable tr:last-child td { border-bottom: none; }
+  .etable tr:hover td { background: var(--bg2); }
+  .etable td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
+  .pill { display: inline-block; font-size: 10px; font-weight: 500; padding: 2px 9px; border-radius: 20px; border: 1px solid; }
+
+  /* ── Wizard ── */
+  .wizard { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 2rem; }
+  .wiz-progress { height: 3px; background: var(--border); }
+  .wiz-fill { height: 100%; background: var(--blue); border-radius: 2px; transition: width 0.3s; }
+  .wiz-body { padding: 1.5rem; }
+  .wiz-step { display: none; }
+  .wiz-step.active { display: block; }
+  .wiz-q-num { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .wiz-q { font-size: 15px; font-weight: 500; margin-bottom: 16px; line-height: 1.4; }
+  .wiz-q-sub { font-size: 12px; color: var(--text2); margin-bottom: 16px; margin-top: -10px; line-height: 1.6; }
+  .wiz-opts { display: flex; flex-direction: column; gap: 8px; }
+  .wiz-opt { padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text2); transition: all 0.15s; display: flex; align-items: flex-start; gap: 10px; }
+  .wiz-opt:hover { border-color: var(--border2); color: var(--text); background: var(--bg3); }
+  .wiz-opt.selected { border-color: var(--blue); color: var(--text); background: var(--blue-dim); }
+  .wiz-opt-letter { width: 22px; height: 22px; min-width: 22px; border-radius: 50%; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; margin-top: 1px; }
+  .wiz-opt.selected .wiz-opt-letter { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .wiz-opt-content { flex: 1; }
+  .wiz-opt-label { font-weight: 500; margin-bottom: 3px; }
+  .wiz-opt-sub { font-size: 11px; color: var(--text2); line-height: 1.4; }
+  .wiz-nav { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-top: 1px solid var(--border); background: var(--bg3); }
+  .wiz-btn { padding: 8px 20px; font-size: 12px; font-weight: 500; border-radius: 6px; border: 1px solid; cursor: pointer; font-family: var(--font); transition: all 0.15s; }
+  .wiz-btn-back { background: none; border-color: var(--border); color: var(--text2); }
+  .wiz-btn-back:hover { color: var(--text); border-color: var(--border2); }
+  .wiz-btn-next { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .wiz-btn-next:hover { opacity: 0.85; }
+  .wiz-btn-next:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Result card ── */
+  .result-card { border-radius: 12px; padding: 1.5rem; border: 1px solid; display: none; margin-bottom: 2rem; }
+  .result-card.show { display: block; }
+  .result-tag { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .result-title { font-size: 22px; font-weight: 500; margin-bottom: 8px; }
+  .result-why { font-size: 13px; line-height: 1.8; margin-bottom: 1.25rem; }
+  .result-journey { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .result-phase { border-radius: 8px; padding: 12px; border: 1px solid; }
+  .result-phase-label { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
+  .result-phase-lang { font-size: 14px; font-weight: 500; font-family: var(--mono); margin-bottom: 4px; }
+  .result-phase-detail { font-size: 11px; line-height: 1.5; }
+
+  /* ── Resource grid ── */
+  .res-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 2rem; }
+  .res-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .res-phase-label { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .res-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--border); gap: 10px; }
+  .res-row:last-child { border-bottom: none; }
+  .res-role { font-size: 12px; font-weight: 500; }
+  .res-detail { font-size: 11px; color: var(--text2); line-height: 1.4; text-align: right; max-width: 55%; }
+
+  /* code */
+  .code-wrap { margin: 12px 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .code-hdr { background: var(--bg3); border-bottom: 1px solid var(--border); padding: 7px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .code-fname { font-family: var(--mono); font-size: 12px; color: var(--text2); }
+  .copy-btn { font-size: 11px; color: var(--text2); background: var(--bg4); border: 1px solid var(--border); border-radius: 4px; padding: 2px 10px; cursor: pointer; font-family: var(--font); }
+  .copy-btn.done { color: var(--teal); border-color: var(--teal); }
+  pre { margin: 0 !important; border-radius: 0 !important; }
+  pre code.hljs { padding: 1.1rem 1.3rem !important; font-family: var(--mono) !important; font-size: 12px !important; line-height: 1.7 !important; }
+
+  @media (max-width: 780px) {
+    .opt-grid, .inflection-grid, .res-grid, .result-journey { grid-template-columns: 1fr 1fr; }
+    .journey-row, .journey-head { grid-template-columns: 90px 1fr 1fr; }
+    .journey-row .jr-cell:nth-child(4), .journey-head .jh-cell:nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-l">
+    <div class="hdr-title">Implementation Decision Guide — AI Agent</div>
+    <div class="hdr-sub">Pick the right path across all three phases — not just shadow mode</div>
+  </div>
+  <div class="hdr-tabs">
+    <button class="htab active" onclick="sw(0,this)">Decision wizard</button>
+    <button class="htab" onclick="sw(1,this)">The four options</button>
+    <button class="htab" onclick="sw(2,this)">Full journey view</button>
+    <button class="htab" onclick="sw(3,this)">Effort and resources</button>
+    <button class="htab" onclick="sw(4,this)">Risk and inflection points</button>
+  </div>
+</div>
+
+<div class="page">
+
+<!-- ══════════════════════════ PANEL 0 — WIZARD ══════════════════ -->
+<div class="panel active" id="panel-0">
+
+  <div class="sec">Answer five questions — get a recommendation for all three phases</div>
+
+  <div class="wizard">
+    <div class="wiz-progress"><div class="wiz-fill" id="wiz-fill" style="width:0%"></div></div>
+    <div class="wiz-body">
+
+      <!-- Q1 -->
+      <div class="wiz-step active" id="wiz-1">
+        <div class="wiz-q-num">Question 1 of 5</div>
+        <div class="wiz-q">What does your development team look like today?</div>
+        <div class="wiz-opts">
+          <div class="wiz-opt" onclick="pick(this,'q1','dotnet')">
+            <div class="wiz-opt-letter">A</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">All .NET / C# developers</div><div class="wiz-opt-sub">No Python experience in the team. Everyone writes C#.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q1','mixed')">
+            <div class="wiz-opt-letter">B</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Mostly .NET with one Python / AI person</div><div class="wiz-opt-sub">One person comfortable with Python. Rest of team is .NET.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q1','python')">
+            <div class="wiz-opt-letter">C</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Mixed team — comfortable with both</div><div class="wiz-opt-sub">Team can work in either language without a steep learning curve.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q1','allpython')">
+            <div class="wiz-opt-letter">D</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Primarily Python developers</div><div class="wiz-opt-sub">Team's main language is Python. .NET is the legacy backend.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="wiz-step" id="wiz-2">
+        <div class="wiz-q-num">Question 2 of 5</div>
+        <div class="wiz-q">What is the timeline pressure from management?</div>
+        <div class="wiz-opts">
+          <div class="wiz-opt" onclick="pick(this,'q2','4w')">
+            <div class="wiz-opt-letter">A</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Under 4 weeks — something must be shown immediately</div><div class="wiz-opt-sub">Management wants a demo or proof of concept very soon.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q2','quarter')">
+            <div class="wiz-opt-letter">B</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">This quarter — 2 to 3 months</div><div class="wiz-opt-sub">Reasonable runway to build something properly.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q2','flexible')">
+            <div class="wiz-opt-letter">C</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Flexible — get it right, not fast</div><div class="wiz-opt-sub">Management wants quality. Timeline is not the primary constraint.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="wiz-step" id="wiz-3">
+        <div class="wiz-q-num">Question 3 of 5</div>
+        <div class="wiz-q">Who will own and maintain the agent long-term?</div>
+        <div class="wiz-q-sub">This is the most important question. The person who owns it long-term should build it.</div>
+        <div class="wiz-opts">
+          <div class="wiz-opt" onclick="pick(this,'q3','dotnetteam')">
+            <div class="wiz-opt-letter">A</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">The existing .NET development team</div><div class="wiz-opt-sub">Same team that owns the recruitment application will own the agent.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q3','aiteam')">
+            <div class="wiz-opt-letter">B</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">A separate AI or data team</div><div class="wiz-opt-sub">A different team with AI/ML expertise will own the agent. .NET team owns the application.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q3','shared')">
+            <div class="wiz-opt-letter">C</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Shared — both teams contribute</div><div class="wiz-opt-sub">AI team builds agent logic. .NET team handles integration. Ongoing collaboration.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q3','unknown')">
+            <div class="wiz-opt-letter">D</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Not decided yet</div><div class="wiz-opt-sub">Ownership has not been confirmed by management.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="wiz-step" id="wiz-4">
+        <div class="wiz-q-num">Question 4 of 5</div>
+        <div class="wiz-q">What is your cloud and infrastructure setup?</div>
+        <div class="wiz-opts">
+          <div class="wiz-opt" onclick="pick(this,'q4','azure')">
+            <div class="wiz-opt-letter">A</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Microsoft Azure — active subscription</div><div class="wiz-opt-sub">Already on Azure. Can provision Azure OpenAI service. Azure DevOps or GitHub Actions for CI/CD.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q4','azurepending')">
+            <div class="wiz-opt-letter">B</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Azure — but OpenAI access not yet enabled</div><div class="wiz-opt-sub">Azure subscription exists but Azure OpenAI resource needs to be provisioned. Takes 1-2 days.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q4','onprem')">
+            <div class="wiz-opt-letter">C</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">On-premise or private cloud</div><div class="wiz-opt-sub">Infrastructure is self-hosted. No external AI API calls permitted without security review.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q4','other')">
+            <div class="wiz-opt-letter">D</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">AWS / GCP or mixed</div><div class="wiz-opt-sub">Not on Azure. Using another cloud provider or a mix.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="wiz-step" id="wiz-5">
+        <div class="wiz-q-num">Question 5 of 5</div>
+        <div class="wiz-q">What is the team's risk appetite for this project?</div>
+        <div class="wiz-opts">
+          <div class="wiz-opt" onclick="pick(this,'q5','low')">
+            <div class="wiz-opt-letter">A</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Low — we want proven patterns and minimal disruption</div><div class="wiz-opt-sub">Prefer well-documented approaches. Avoid anything experimental. Existing systems must not be impacted.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q5','medium')">
+            <div class="wiz-opt-letter">B</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">Medium — willing to try new things with guardrails</div><div class="wiz-opt-sub">Open to new frameworks if well-supported. Want a rollback plan.</div></div>
+          </div>
+          <div class="wiz-opt" onclick="pick(this,'q5','high')">
+            <div class="wiz-opt-letter">C</div>
+            <div class="wiz-opt-content"><div class="wiz-opt-label">High — move fast, learn as we go</div><div class="wiz-opt-sub">Speed matters more than perfection. Can iterate and fix issues in production.</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="wiz-nav">
+      <button class="wiz-btn wiz-btn-back" id="wiz-back" onclick="wizBack()" style="visibility:hidden">← Back</button>
+      <span id="wiz-dots" style="font-size:11px;color:var(--text3)">1 / 5</span>
+      <button class="wiz-btn wiz-btn-next" id="wiz-next" onclick="wizNext()" disabled>Next →</button>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card">
+    <div class="result-tag" id="result-tag"></div>
+    <div class="result-title" id="result-title"></div>
+    <div class="result-why" id="result-why"></div>
+    <div class="result-journey" id="result-journey"></div>
+    <div style="margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid rgba(255,255,255,0.08)">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">See full detail in</div>
+      <button onclick="sw(1,document.querySelectorAll('.htab')[1])" style="font-size:12px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:6px 14px;cursor:pointer;font-family:var(--font);margin-right:8px">The four options →</button>
+      <button onclick="sw(2,document.querySelectorAll('.htab')[2])" style="font-size:12px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:6px 14px;cursor:pointer;font-family:var(--font);margin-right:8px">Full journey view →</button>
+      <button onclick="sw(3,document.querySelectorAll('.htab')[3])" style="font-size:12px;background:var(--bg3);border:1px solid var(--border);color:var(--text2);border-radius:6px;padding:6px 14px;cursor:pointer;font-family:var(--font)">Effort and resources →</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════ PANEL 1 — FOUR OPTIONS ════════════ -->
+<div class="panel" id="panel-1">
+
+  <div class="sec">The four implementation paths</div>
+  <div class="note" style="border-left-color:var(--amber)">Each option is a complete journey — not just Phase 1. The right choice depends on your team, your timeline, and who owns the agent long-term. Read all four before deciding.</div>
+
+  <div class="opt-grid">
+
+    <div class="opt" id="opt-A">
+      <div class="opt-top">
+        <div class="opt-num" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">Option A</div>
+        <div class="opt-name">C# throughout</div>
+        <div class="opt-tag">Semantic Kernel from day one. Agent lives inside the existing .NET solution from Phase 1.</div>
+      </div>
+      <div class="opt-phases">
+        <div class="opt-phase" style="background:var(--blue-dim)"><span class="opt-phase-num" style="color:var(--blue)">P1</span><span style="color:var(--text2)">C# shadow script. Slower to set up but code reused in Phase 2.</span></div>
+        <div class="opt-phase" style="background:var(--blue-dim)"><span class="opt-phase-num" style="color:var(--blue)">P2</span><span style="color:var(--text2)">Semantic Kernel integration. Phase 1 code promoted — no rewrite.</span></div>
+        <div class="opt-phase" style="background:var(--blue-dim)"><span class="opt-phase-num" style="color:var(--blue)">P3</span><span style="color:var(--text2)">Full pipeline in C#. One codebase, one team, one deployment.</span></div>
+      </div>
+      <div class="opt-best" style="color:var(--blue)">Best for: All .NET teams, low risk appetite, long-term thinking</div>
+    </div>
+
+    <div class="opt" id="opt-B">
+      <div class="opt-top">
+        <div class="opt-num" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Option B</div>
+        <div class="opt-name">Python shadow → C# production</div>
+        <div class="opt-tag">Fast proof of concept in Python. Rebuild in C# for Phase 2 once value is proven.</div>
+      </div>
+      <div class="opt-phases">
+        <div class="opt-phase" style="background:var(--teal-dim)"><span class="opt-phase-num" style="color:var(--teal)">P1</span><span style="color:var(--text2)">Python shadow mode. Running in hours. Throwaway code.</span></div>
+        <div class="opt-phase" style="background:var(--blue-dim)"><span class="opt-phase-num" style="color:var(--blue)">P2</span><span style="color:var(--text2)">Rebuild in C# Semantic Kernel. Phase 1 prompts reused. Code rewritten.</span></div>
+        <div class="opt-phase" style="background:var(--blue-dim)"><span class="opt-phase-num" style="color:var(--blue)">P3</span><span style="color:var(--text2)">Full C# pipeline. Clean production architecture from Phase 2.</span></div>
+      </div>
+      <div class="opt-best" style="color:var(--teal)">Best for: .NET teams under deadline pressure, want fast proof then clean build</div>
+    </div>
+
+    <div class="opt" id="opt-C">
+      <div class="opt-top">
+        <div class="opt-num" style="background:var(--purple-dim);border-color:var(--purple-b);color:var(--purple)">Option C</div>
+        <div class="opt-name">Python throughout</div>
+        <div class="opt-tag">Python FastAPI microservice for all phases. .NET application makes one HTTP call to the agent.</div>
+      </div>
+      <div class="opt-phases">
+        <div class="opt-phase" style="background:var(--teal-dim)"><span class="opt-phase-num" style="color:var(--teal)">P1</span><span style="color:var(--text2)">Python shadow mode. AI person owns it. Fast to iterate.</span></div>
+        <div class="opt-phase" style="background:var(--teal-dim)"><span class="opt-phase-num" style="color:var(--teal)">P2</span><span style="color:var(--text2)">Python FastAPI service deployed. .NET adds one HTTP call. Split ownership.</span></div>
+        <div class="opt-phase" style="background:var(--teal-dim)"><span class="opt-phase-num" style="color:var(--teal)">P3</span><span style="color:var(--text2)">Full pipeline in Python service. .NET unchanged. AI team owns agent.</span></div>
+      </div>
+      <div class="opt-best" style="color:var(--purple)">Best for: Teams with a dedicated Python AI person, clear split ownership model</div>
+    </div>
+
+    <div class="opt" id="opt-D">
+      <div class="opt-top">
+        <div class="opt-num" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">Option D</div>
+        <div class="opt-name">Python shadow → decide at Phase 2</div>
+        <div class="opt-tag">Start fast in Python. Use Phase 1 data to decide between C# and Python for production.</div>
+      </div>
+      <div class="opt-phases">
+        <div class="opt-phase" style="background:var(--teal-dim)"><span class="opt-phase-num" style="color:var(--teal)">P1</span><span style="color:var(--text2)">Python shadow mode. No commitment on production language yet.</span></div>
+        <div class="opt-phase" style="background:var(--amber-dim)"><span class="opt-phase-num" style="color:var(--amber)">P2</span><span style="color:var(--text2)">Decision point. Choose C# or Python based on Phase 1 learnings and team capacity.</span></div>
+        <div class="opt-phase" style="background:var(--amber-dim)"><span class="opt-phase-num" style="color:var(--amber)">P3</span><span style="color:var(--text2)">Commit to one language. Do not carry both into Phase 3.</span></div>
+      </div>
+      <div class="opt-best" style="color:var(--amber)">Best for: Teams unsure of direction, ownership not confirmed, want data before committing</div>
+    </div>
+
+  </div>
+
+  <div class="sec">Side-by-side comparison across all phases</div>
+  <table class="etable">
+    <thead>
+      <tr>
+        <th style="width:20%">Criteria</th>
+        <th style="color:var(--blue)">Option A — C# throughout</th>
+        <th style="color:var(--teal)">Option B — Python→C#</th>
+        <th style="color:var(--purple)">Option C — Python throughout</th>
+        <th style="color:var(--amber)">Option D — Python→decide</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Time to first working demo</td>
+        <td><span class="pill" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">3–5 days</span></td>
+        <td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Hours</span></td>
+        <td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Hours</span></td>
+        <td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Hours</span></td>
+      </tr>
+      <tr>
+        <td>Phase 1 code reusable in Phase 2</td>
+        <td style="color:var(--teal)">Yes — promoted directly</td>
+        <td style="color:var(--red)">No — rewritten in C#</td>
+        <td style="color:var(--teal)">Yes — same Python service</td>
+        <td style="color:var(--amber)">Partial — prompts reused</td>
+      </tr>
+      <tr>
+        <td>Cross-language boundary in production</td>
+        <td style="color:var(--teal)">None</td>
+        <td style="color:var(--teal)">None</td>
+        <td style="color:var(--red)">Yes — HTTP service call</td>
+        <td style="color:var(--amber)">Depends on Phase 2 choice</td>
+      </tr>
+      <tr>
+        <td>Separate deployment pipeline needed</td>
+        <td style="color:var(--teal)">No</td>
+        <td style="color:var(--teal)">No</td>
+        <td style="color:var(--red)">Yes — Python service</td>
+        <td style="color:var(--amber)">Maybe</td>
+      </tr>
+      <tr>
+        <td>Total effort — all 3 phases</td>
+        <td><span class="pill" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">10–13 weeks</span></td>
+        <td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">11–14 weeks</span></td>
+        <td><span class="pill" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">12–16 weeks</span></td>
+        <td><span class="pill" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">12–16 weeks</span></td>
+      </tr>
+      <tr>
+        <td>Team size needed — all phases</td>
+        <td>2 .NET devs + Azure admin</td>
+        <td>1 Python person (P1) + 2 .NET devs (P2-3)</td>
+        <td>1 Python dev + 1 .NET dev + DevOps</td>
+        <td>1 Python (P1) + team TBD at P2</td>
+      </tr>
+      <tr>
+        <td>Risk if ownership changes</td>
+        <td style="color:var(--teal)">Low — all C#, any .NET dev can pick up</td>
+        <td style="color:var(--teal)">Low — C# from Phase 2</td>
+        <td style="color:var(--red)">High — if Python person leaves, no one owns agent</td>
+        <td style="color:var(--amber)">Medium — depends on Phase 2 decision</td>
+      </tr>
+      <tr>
+        <td>Management can see results by</td>
+        <td>End of Week 3</td>
+        <td>End of Week 1</td>
+        <td>End of Week 1</td>
+        <td>End of Week 1</td>
+      </tr>
+      <tr>
+        <td>Long-term maintenance complexity</td>
+        <td style="color:var(--teal)">Low — one codebase</td>
+        <td style="color:var(--teal)">Low — one codebase from P2</td>
+        <td style="color:var(--amber)">Medium — two codebases</td>
+        <td style="color:var(--amber)">Depends on choice</td>
+      </tr>
+      <tr>
+        <td>Best phase to switch (if needed)</td>
+        <td style="color:var(--text2)">—</td>
+        <td style="color:var(--teal)">Clean switch at Phase 2</td>
+        <td style="color:var(--amber)">Switch at Phase 3 — costly</td>
+        <td style="color:var(--teal)">Planned switch at Phase 2</td>
+      </tr>
+    </tbody>
+  </table>
+
+</div>
+
+<!-- ══════════════════════════ PANEL 2 — JOURNEY VIEW ════════════ -->
+<div class="panel" id="panel-2">
+
+  <div class="sec">Full journey — all options, all phases</div>
+  <div class="note" style="border-left-color:var(--blue)">Read each row as a complete journey. The colour of each cell shows the language used in that phase. The effort shown is cumulative — each phase builds on the previous.</div>
+
+  <div class="journey-wrap">
+    <div class="journey-head">
+      <div class="jh-cell">Option</div>
+      <div class="jh-cell" style="color:var(--teal)">Phase 1 — Shadow mode (Month 1)</div>
+      <div class="jh-cell" style="color:var(--blue)">Phase 2 — Integration (Month 2)</div>
+      <div class="jh-cell" style="color:var(--purple)">Phase 3 — Full pipeline (Month 3+)</div>
+    </div>
+
+    <!-- Option A -->
+    <div class="journey-row" style="background:var(--bg2)">
+      <div class="jr-label" style="color:var(--blue)">A<br><span style="font-size:10px;color:var(--text3);font-weight:400">C# throughout</span></div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">C# — Semantic Kernel</div>
+        <div class="detail">Shadow agent written in C#. Takes 3-5 days to set up vs hours for Python. Agent reads bench pool directly via a read-only service. Runs as a console app alongside live process.</div>
+        <div class="effort" style="color:var(--amber)">Effort: 1–2 weeks. Slower start.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">C# — Semantic Kernel</div>
+        <div class="detail">Phase 1 code is promoted into the .NET solution. Plugin decorators added to existing services. No rewrite — same logic, new home. Agent endpoint wired to Angular UI.</div>
+        <div class="effort" style="color:var(--teal)">Effort: 2–3 weeks. Smooth transition.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">C# — Semantic Kernel</div>
+        <div class="detail">Full 4-step pipeline in C#. Stages 0–8 chained. Email trigger via Azure Logic App. Angular shortlist review UI. Audit logging. One codebase throughout.</div>
+        <div class="effort" style="color:var(--teal)">Effort: 4–5 weeks. Clean.</div>
+      </div>
+    </div>
+
+    <!-- Option B -->
+    <div class="journey-row">
+      <div class="jr-label" style="color:var(--teal)">B<br><span style="font-size:10px;color:var(--text3);font-weight:400">Python→C#</span></div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Python — Pure / standalone</div>
+        <div class="detail">shadow_agent.py running locally or on Azure Functions. Up in under 2 hours. Fast prompt iteration. Reads bench from CSV or direct DB connection. Throwaway code — not promoted.</div>
+        <div class="effort" style="color:var(--teal)">Effort: 1–2 hours setup. 4 weeks total.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">C# — Semantic Kernel (rebuild)</div>
+        <div class="detail">Python discarded. Logic rebuilt in C# inside .NET solution. Prompts from Phase 1 reused directly — they are language-agnostic. Plugin decorators added. Endpoint wired. 1-2 week rebuild.</div>
+        <div class="effort" style="color:var(--amber)">Effort: 2–3 weeks. Rebuild cost here.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">C# — Semantic Kernel</div>
+        <div class="detail">Same as Option A from here. Full C# pipeline. Email trigger. Angular UI. Audit trail. One team, one codebase. Phase 2 rebuild pays off in simpler Phase 3.</div>
+        <div class="effort" style="color:var(--teal)">Effort: 4–5 weeks. Same as Option A.</div>
+      </div>
+    </div>
+
+    <!-- Option C -->
+    <div class="journey-row" style="background:var(--bg2)">
+      <div class="jr-label" style="color:var(--purple)">C<br><span style="font-size:10px;color:var(--text3);font-weight:400">Python throughout</span></div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Python — Pure / standalone</div>
+        <div class="detail">Same as Option B shadow mode. Fast, standalone, throwaway. AI person runs it independently. No .NET team involvement in Phase 1.</div>
+        <div class="effort" style="color:var(--teal)">Effort: 1–2 hours setup. 4 weeks total.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Python — FastAPI microservice</div>
+        <div class="detail">Shadow code evolved into a proper FastAPI service. Deployed on Azure Container Apps or App Service. .NET team adds one HTTP call to the controller. Service-to-service auth set up. Separate deployment pipeline created.</div>
+        <div class="effort" style="color:var(--amber)">Effort: 3–4 weeks. DevOps overhead.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Python — FastAPI (extended)</div>
+        <div class="detail">Full pipeline added to Python service. .NET application unchanged beyond the HTTP call. Two separate services in production. Two deployment pipelines. AI team owns agent fully. .NET team owns application.</div>
+        <div class="effort" style="color:var(--red)">Effort: 5–7 weeks. Two codebases long-term.</div>
+      </div>
+    </div>
+
+    <!-- Option D -->
+    <div class="journey-row">
+      <div class="jr-label" style="color:var(--amber)">D<br><span style="font-size:10px;color:var(--text3);font-weight:400">Python→decide</span></div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Python — Pure / standalone</div>
+        <div class="detail">Same Python shadow mode as B and C. Fast start. No production commitment made yet. Phase 1 exists purely to generate accuracy data and inform the Phase 2 decision.</div>
+        <div class="effort" style="color:var(--teal)">Effort: 1–2 hours setup. 4 weeks total.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">Decision point — C# or Python</div>
+        <div class="detail">At end of Phase 1, team reviews: Who owns it? Is Azure ready? Is the .NET team trained? Based on answers — choose Option A/B path (C#) or Option C path (Python). Delay costs 1–2 weeks but ensures the right decision.</div>
+        <div class="effort" style="color:var(--amber)">Effort: Decision adds 1–2 weeks buffer.</div>
+      </div>
+      <div class="jr-cell">
+        <div class="lang" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">Follows chosen path from Phase 2</div>
+        <div class="detail">If C# chosen at Phase 2 → follows Option B Phase 3. If Python chosen → follows Option C Phase 3. Do not carry both languages into Phase 3 under any circumstance.</div>
+        <div class="effort" style="color:var(--amber)">Effort: Same as chosen path.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════ PANEL 3 — EFFORT ══════════════════ -->
+<div class="panel" id="panel-3">
+
+  <div class="sec">Total effort across all three phases</div>
+  <table class="etable">
+    <thead>
+      <tr>
+        <th>Task</th>
+        <th style="color:var(--blue)">Option A — C# throughout</th>
+        <th style="color:var(--teal)">Option B — Python→C#</th>
+        <th style="color:var(--purple)">Option C — Python throughout</th>
+        <th style="color:var(--amber)">Option D — Python→decide</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td colspan="5" style="background:var(--bg2);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.07em;padding:8px 14px">Phase 1 — Shadow mode</td></tr>
+      <tr><td>Shadow agent setup</td><td><span class="pill" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">3–5 days</span></td><td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">2 hours</span></td><td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">2 hours</span></td><td><span class="pill" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">2 hours</span></td></tr>
+      <tr><td>Prompt tuning + live runs</td><td>3 weeks</td><td>3 weeks</td><td>3 weeks</td><td>3 weeks</td></tr>
+      <tr><td>Accuracy report</td><td>2–3 days</td><td>2–3 days</td><td>2–3 days</td><td>2–3 days</td></tr>
+      <tr><td><strong>Phase 1 total</strong></td><td><strong>~5 weeks</strong></td><td><span style="color:var(--teal)"><strong>~4 weeks</strong></span></td><td><span style="color:var(--teal)"><strong>~4 weeks</strong></span></td><td><span style="color:var(--teal)"><strong>~4 weeks</strong></span></td></tr>
+
+      <tr><td colspan="5" style="background:var(--bg2);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.07em;padding:8px 14px">Phase 2 — Integration</td></tr>
+      <tr><td>Azure OpenAI / infra setup</td><td>1 day</td><td>1 day</td><td>1 day</td><td>1 day + decision buffer</td></tr>
+      <tr><td>Agent / service build</td><td>1 week (promote P1 code)</td><td>2 weeks (C# rebuild)</td><td>3 weeks (FastAPI + DevOps)</td><td>Same as chosen path</td></tr>
+      <tr><td>Integration with .NET + Angular UI</td><td>1 week</td><td>1 week</td><td>1.5 weeks (HTTP boundary)</td><td>Same as chosen path</td></tr>
+      <tr><td><strong>Phase 2 total</strong></td><td><strong>~2 weeks</strong></td><td><strong>~3 weeks</strong></td><td><span style="color:var(--red)"><strong>~4 weeks</strong></span></td><td><strong>3–4 weeks</strong></td></tr>
+
+      <tr><td colspan="5" style="background:var(--bg2);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.07em;padding:8px 14px">Phase 3 — Full pipeline</td></tr>
+      <tr><td>Full agent pipeline (all stages)</td><td>2–3 weeks</td><td>2–3 weeks</td><td>3–4 weeks</td><td>Same as chosen path</td></tr>
+      <tr><td>Email trigger + audit logging</td><td>1 week</td><td>1 week</td><td>1.5 weeks</td><td>Same as chosen path</td></tr>
+      <tr><td>Testing, QA, production release</td><td>1 week</td><td>1 week</td><td>1.5 weeks</td><td>Same as chosen path</td></tr>
+      <tr><td><strong>Phase 3 total</strong></td><td><strong>~4 weeks</strong></td><td><strong>~4 weeks</strong></td><td><span style="color:var(--red)"><strong>~6 weeks</strong></span></td><td><strong>4–6 weeks</strong></td></tr>
+
+      <tr style="background:var(--bg2)">
+        <td style="font-size:13px"><strong>Grand total — all 3 phases</strong></td>
+        <td style="color:var(--blue);font-size:13px"><strong>~11 weeks</strong></td>
+        <td style="color:var(--teal);font-size:13px"><strong>~11 weeks</strong></td>
+        <td style="color:var(--red);font-size:13px"><strong>~14 weeks</strong></td>
+        <td style="color:var(--amber);font-size:13px"><strong>11–14 weeks</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="sec">Resource requirements per phase — all options</div>
+  <div class="res-grid">
+    <div class="res-card">
+      <div class="res-phase-label" style="color:var(--teal)">Phase 1 — All options (same resources)</div>
+      <div class="res-row"><div class="res-role">Python / AI developer</div><div class="res-detail">50% time for 4 weeks. Writes shadow agent and tunes prompts.</div></div>
+      <div class="res-row"><div class="res-role">Recruiter (client side)</div><div class="res-detail">5 mins per JD. Forwards JDs and shares final shortlists.</div></div>
+      <div class="res-row"><div class="res-role">DB admin (client side)</div><div class="res-detail">1 hour one-time. Provides read-only connection or CSV export.</div></div>
+      <div class="res-row"><div class="res-role">API access</div><div class="res-detail">Anthropic or Azure OpenAI key. Can use personal account for Phase 1.</div></div>
+    </div>
+    <div class="res-card">
+      <div class="res-phase-label" style="color:var(--blue)">Phase 2 — Option A and B (C# path)</div>
+      <div class="res-row"><div class="res-role">.NET developer (senior)</div><div class="res-detail">Full time. Semantic Kernel integration, plugin decorators, orchestrator.</div></div>
+      <div class="res-row"><div class="res-role">Azure admin</div><div class="res-detail">2–3 days. Provision Azure OpenAI, configure India region, set up key vault.</div></div>
+      <div class="res-row"><div class="res-role">Angular developer</div><div class="res-detail">3–5 days. Shortlist review UI component and approval flow.</div></div>
+      <div class="res-row"><div class="res-role">Python person (Option B only)</div><div class="res-detail">Available to translate Phase 1 prompts and logic into C# spec.</div></div>
+    </div>
+    <div class="res-card">
+      <div class="res-phase-label" style="color:var(--purple)">Phase 2 — Option C (Python path)</div>
+      <div class="res-row"><div class="res-role">Python developer (dedicated)</div><div class="res-detail">Full time. FastAPI service, agent logic, deployment pipeline.</div></div>
+      <div class="res-row"><div class="res-role">.NET developer</div><div class="res-detail">3–5 days. One HTTP call in controller, response mapping, error handling.</div></div>
+      <div class="res-row"><div class="res-role">DevOps engineer</div><div class="res-detail">3–5 days. Container image, deployment pipeline, monitoring for Python service.</div></div>
+      <div class="res-row"><div class="res-role">Azure / cloud admin</div><div class="res-detail">2 days. Container Apps or App Service, service-to-service auth, API gateway.</div></div>
+    </div>
+  </div>
+
+  <div class="res-grid" style="grid-template-columns:1fr 1fr">
+    <div class="res-card">
+      <div class="res-phase-label" style="color:var(--purple)">Phase 3 — Option A and B (C# — simpler)</div>
+      <div class="res-row"><div class="res-role">.NET developer</div><div class="res-detail">Full time for 4 weeks. Extends Phase 2 C# code. Same codebase.</div></div>
+      <div class="res-row"><div class="res-role">Azure admin</div><div class="res-detail">Logic App for email trigger. 1–2 days incremental.</div></div>
+      <div class="res-row"><div class="res-role">Angular developer</div><div class="res-detail">1 week. Extended shortlist features, feedback capture UI.</div></div>
+      <div class="res-row"><div class="res-role">QA engineer</div><div class="res-detail">1 week. End-to-end testing of full pipeline before production release.</div></div>
+    </div>
+    <div class="res-card">
+      <div class="res-phase-label" style="color:var(--red)">Phase 3 — Option C (Python — more complex)</div>
+      <div class="res-row"><div class="res-role">Python developer</div><div class="res-detail">Full time for 4–5 weeks. Extends FastAPI service with all pipeline stages.</div></div>
+      <div class="res-row"><div class="res-role">DevOps engineer</div><div class="res-detail">Ongoing. Two services to scale, monitor, and maintain separately.</div></div>
+      <div class="res-row"><div class="res-role">.NET developer</div><div class="res-detail">Minimal. Only if new .NET endpoints needed to support agent tools.</div></div>
+      <div class="res-row"><div class="res-role">QA engineer</div><div class="res-detail">1.5 weeks. Must test both .NET and Python services and their integration.</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════ PANEL 4 — RISK ════════════════════ -->
+<div class="panel" id="panel-4">
+
+  <div class="sec">Risk profile — where each option is most vulnerable</div>
+  <div class="inflection-grid">
+
+    <div class="inf-card">
+      <div class="inf-phase" style="color:var(--red)">Highest risk — Option C only</div>
+      <div class="inf-title">The Python person leaves</div>
+      <div class="inf-desc">If the agent is entirely in Python and the one person who owns it leaves, no one on the .NET team can maintain or extend it. The agent becomes a black box that nobody can touch.</div>
+      <div class="inf-opts">
+        <div class="inf-opt" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Mitigation: Document everything. Cross-train one .NET developer in Python basics. Or choose Option B/A to avoid this entirely.</div>
+      </div>
+    </div>
+
+    <div class="inf-card">
+      <div class="inf-phase" style="color:var(--amber)">Risk — All Python options (B, C, D)</div>
+      <div class="inf-title">Phase 2 rebuild cost (Option B)</div>
+      <div class="inf-desc">Option B requires rebuilding Phase 1 Python code in C# for Phase 2. Some teams underestimate this cost or delay it, ending up running Python shadow mode in production longer than planned.</div>
+      <div class="inf-opts">
+        <div class="inf-opt" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">Mitigation: Time-box the Phase 2 rebuild. If it is not started within 2 weeks of Phase 1 completion, the team loses momentum and context.</div>
+      </div>
+    </div>
+
+    <div class="inf-card">
+      <div class="inf-phase" style="color:var(--amber)">Risk — Option A</div>
+      <div class="inf-title">Slow Phase 1 kills management momentum</div>
+      <div class="inf-desc">Option A takes 3–5 days to get the first shadow agent running vs hours for Python. If management is watching and sees no movement in Week 1, confidence drops before the agent has even run once.</div>
+      <div class="inf-opts">
+        <div class="inf-opt" style="background:var(--blue-dim);border-color:var(--blue-b);color:var(--blue)">Mitigation: Show the architecture and the code setup to management as the Week 1 milestone — not a working demo. Set expectation that quality over speed is the trade-off.</div>
+      </div>
+    </div>
+
+    <div class="inf-card">
+      <div class="inf-phase" style="color:var(--red)">Risk — Option C</div>
+      <div class="inf-title">The cross-language boundary accumulates debt</div>
+      <div class="inf-desc">Every new feature in Phase 3 requires coordination between the Python team and the .NET team. API contracts must be agreed. Error formats aligned. Response schemas negotiated. This overhead compounds over time.</div>
+      <div class="inf-opts">
+        <div class="inf-opt" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Mitigation: Define and freeze the HTTP API contract between .NET and Python at the start of Phase 2. Any changes go through a lightweight review. Treat it like a public API.</div>
+      </div>
+    </div>
+
+    <div class="inf-card">
+      <div class="inf-phase" style="color:var(--amber)">Risk — Option D</div>
+      <div class="inf-title">The Phase 2 decision never gets made</div>
+      <div class="inf-desc">Option D defers the language decision to Phase 2. In practice, busy teams defer indefinitely and end up running the Python shadow agent in a quasi-production state that was never designed for it.</div>
+      <div class="inf-opts">
+        <div class="inf-opt" style="background:var(--amber-dim);border-color:var(--amber-b);color:var(--amber)">Mitigation: Set a hard decision deadline at the start of Phase 1. "By end of Week 4, we will have confirmed the Phase 2 language." Put it in writing before Phase 1 begins.</div>
+      </div>
+    </div>
+
+    <div class="inf-card">
+      <div class="inf-phase" style="color:var(--amber)">Risk — All options</div>
+      <div class="inf-title">Azure OpenAI provisioning is blocked</div>
+      <div class="inf-desc">Azure OpenAI access requires a manual approval step from Microsoft which can take 1-5 business days. If this is not started early, it blocks Phase 2 regardless of which language is chosen.</div>
+      <div class="inf-opts">
+        <div class="inf-opt" style="background:var(--teal-dim);border-color:var(--teal-b);color:var(--teal)">Mitigation: Submit the Azure OpenAI access request during Phase 1 — not at the start of Phase 2. It runs in parallel. Alternatively, use the Anthropic API (Claude) which has no approval delay.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="sec">Key decision milestones — where the path changes</div>
+  <table class="etable">
+    <thead><tr><th>When</th><th>Decision</th><th>What it determines</th><th>If you get it wrong</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Before Phase 1 starts</td>
+        <td>Which language for shadow mode?</td>
+        <td>How fast you get the first accuracy data. Whether Phase 1 code is reusable.</td>
+        <td>If you choose C# and then run out of time, you have no accuracy data for management.</td>
+      </tr>
+      <tr>
+        <td>End of Phase 1</td>
+        <td>Is the agent accurate enough to justify Phase 2?</td>
+        <td>Whether Phase 2 begins at all. The accuracy report is the evidence.</td>
+        <td>If accuracy is poor and you did not measure it properly, you cannot justify the Phase 2 investment.</td>
+      </tr>
+      <tr>
+        <td>Start of Phase 2</td>
+        <td>C# or Python for production?</td>
+        <td>Team composition, deployment architecture, long-term ownership for Phases 2 and 3.</td>
+        <td>Changing language mid-Phase 2 is extremely costly. This decision should be final.</td>
+      </tr>
+      <tr>
+        <td>End of Phase 2</td>
+        <td>Single language commit for Phase 3?</td>
+        <td>Whether you carry one codebase or two into the most complex phase.</td>
+        <td>Starting Phase 3 with two languages in production creates compounding maintenance overhead.</td>
+      </tr>
+      <tr>
+        <td>Phase 3 design</td>
+        <td>Which recruitment stages to automate?</td>
+        <td>Scope of Phase 3 build. Human checkpoint design. Audit requirements.</td>
+        <td>Overscoping Phase 3 in one sprint is the most common reason AI projects stall after early success.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="sec">Our recommendation — based on what we know about this team</div>
+  <div style="background:var(--bg2);border:1px solid var(--teal-b);border-left:3px solid var(--teal);border-radius:0 10px 10px 0;padding:1.5rem;margin-bottom:2rem">
+    <div style="font-size:14px;font-weight:500;color:var(--teal);margin-bottom:10px">Option B — Python shadow mode, then C# for production</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.8">
+      Given that the existing system is .NET and the team maintaining it long-term is a .NET team — C# is the right production choice. Semantic Kernel is C# native, lives inside the existing solution, and requires no separate deployment pipeline or cross-language coordination.<br><br>
+      However, starting with C# in Phase 1 adds 3–5 days of friction before the first shadow run. Under management pressure to show results, that matters. Starting with Python for shadow mode gets the first accuracy data in front of management within a week — with zero impact on the existing system.<br><br>
+      The Phase 2 rebuild from Python to C# costs approximately one extra week. That is a worthwhile trade-off for the speed and flexibility gained in Phase 1 and the clean production architecture gained from Phase 2 onwards.
+    </div>
+  </div>
+
+</div>
+</div><!-- end page -->
+
+<script>
+hljs.highlightAll();
+
+// ── Tab switching
+function sw(i, btn) {
+  document.querySelectorAll('.htab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + i).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ── Wizard
+const answers = {};
+let wizStep = 1;
+const TOTAL_STEPS = 5;
+
+function pick(el, q, val) {
+  el.closest('.wiz-opts').querySelectorAll('.wiz-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  answers[q] = val;
+  document.getElementById('wiz-next').disabled = false;
+}
+
+function wizNext() {
+  const q = 'q' + wizStep;
+  if (!answers[q]) return;
+  if (wizStep === TOTAL_STEPS) { showResult(); return; }
+  document.getElementById('wiz-' + wizStep).classList.remove('active');
+  wizStep++;
+  document.getElementById('wiz-' + wizStep).classList.add('active');
+  document.getElementById('wiz-back').style.visibility = 'visible';
+  document.getElementById('wiz-dots').textContent = wizStep + ' / ' + TOTAL_STEPS;
+  document.getElementById('wiz-fill').style.width = ((wizStep-1)/TOTAL_STEPS*100) + '%';
+  document.getElementById('wiz-next').disabled = !answers['q' + wizStep];
+  document.getElementById('wiz-next').textContent = wizStep === TOTAL_STEPS ? 'See recommendation →' : 'Next →';
+}
+
+function wizBack() {
+  document.getElementById('wiz-' + wizStep).classList.remove('active');
+  wizStep--;
+  document.getElementById('wiz-' + wizStep).classList.add('active');
+  if (wizStep === 1) document.getElementById('wiz-back').style.visibility = 'hidden';
+  document.getElementById('wiz-dots').textContent = wizStep + ' / ' + TOTAL_STEPS;
+  document.getElementById('wiz-fill').style.width = ((wizStep-1)/TOTAL_STEPS*100) + '%';
+  document.getElementById('wiz-next').disabled = !answers['q' + wizStep];
+  document.getElementById('wiz-next').textContent = 'Next →';
+  document.getElementById('result-card').classList.remove('show');
+}
+
+function showResult() {
+  document.getElementById('wiz-fill').style.width = '100%';
+  const a = answers;
+
+  // Score each option
+  let scores = { A: 0, B: 0, C: 0, D: 0 };
+
+  // Q1 — team composition
+  if (a.q1 === 'dotnet')    { scores.A += 3; scores.B += 2; }
+  if (a.q1 === 'mixed')     { scores.B += 3; scores.C += 2; scores.D += 1; }
+  if (a.q1 === 'python')    { scores.B += 2; scores.C += 3; scores.D += 2; }
+  if (a.q1 === 'allpython') { scores.C += 3; scores.D += 2; }
+
+  // Q2 — timeline
+  if (a.q2 === '4w')        { scores.B += 3; scores.C += 3; scores.D += 3; scores.A -= 1; }
+  if (a.q2 === 'quarter')   { scores.A += 2; scores.B += 2; scores.C += 1; scores.D += 1; }
+  if (a.q2 === 'flexible')  { scores.A += 3; scores.B += 1; }
+
+  // Q3 — ownership
+  if (a.q3 === 'dotnetteam') { scores.A += 3; scores.B += 2; }
+  if (a.q3 === 'aiteam')     { scores.C += 3; scores.D += 1; }
+  if (a.q3 === 'shared')     { scores.B += 2; scores.C += 2; scores.D += 2; }
+  if (a.q3 === 'unknown')    { scores.D += 3; scores.B += 1; }
+
+  // Q4 — infra
+  if (a.q4 === 'azure')        { scores.A += 2; scores.B += 2; scores.C += 1; }
+  if (a.q4 === 'azurepending') { scores.B += 2; scores.D += 2; scores.C += 1; }
+  if (a.q4 === 'onprem')       { scores.C += 2; scores.D += 2; }
+  if (a.q4 === 'other')        { scores.C += 2; scores.D += 2; }
+
+  // Q5 — risk
+  if (a.q5 === 'low')    { scores.A += 3; scores.B += 1; }
+  if (a.q5 === 'medium') { scores.B += 3; scores.D += 2; scores.C += 1; }
+  if (a.q5 === 'high')   { scores.C += 2; scores.D += 3; scores.B += 2; }
+
+  const winner = Object.entries(scores).sort((a,b) => b[1]-a[1])[0][0];
+
+  const results = {
+    A: {
+      color: 'var(--blue)', bg: 'var(--blue-dim)', border: 'var(--blue-b)',
+      tag: 'Recommended for your profile',
+      title: 'Option A — C# throughout',
+      why: 'Your team is primarily .NET, you have reasonable timeline, and you have clear ownership within the .NET team. Starting in C# from Phase 1 takes a few extra days but means your Phase 1 code is promoted directly into Phase 2 with no rewrite. You end up with one codebase, one team, one deployment pipeline across all three phases. The additional setup time in Phase 1 is the only trade-off.',
+      phases: [
+        { label:'Phase 1', lang:'C# — Semantic Kernel', color:'var(--blue)', bg:'var(--blue-dim)', border:'var(--blue-b)', detail:'Shadow agent in C#. 3-5 days to first run. Code reused in Phase 2.' },
+        { label:'Phase 2', lang:'C# — Semantic Kernel', color:'var(--blue)', bg:'var(--blue-dim)', border:'var(--blue-b)', detail:'Phase 1 code promoted. Plugin decorators added. Agent endpoint wired.' },
+        { label:'Phase 3', lang:'C# — Full pipeline', color:'var(--blue)', bg:'var(--blue-dim)', border:'var(--blue-b)', detail:'Full pipeline in one codebase. One team. One deployment.' }
+      ]
+    },
+    B: {
+      color: 'var(--teal)', bg: 'var(--teal-dim)', border: 'var(--teal-b)',
+      tag: 'Recommended for your profile',
+      title: 'Option B — Python shadow, then C# production',
+      why: 'You need to show something fast but the long-term owner is the .NET team. Python gets you a working shadow agent in hours — giving management the evidence they need within a week. The Phase 2 rebuild in C# costs about one extra week but buys you a clean production architecture with no cross-language boundary, no separate deployment pipeline, and full .NET team ownership from Phase 2 onwards.',
+      phases: [
+        { label:'Phase 1', lang:'Python — Pure', color:'var(--teal)', bg:'var(--teal-dim)', border:'var(--teal-b)', detail:'Running in hours. Fast proof. Throwaway code.' },
+        { label:'Phase 2', lang:'C# — Rebuild', color:'var(--blue)', bg:'var(--blue-dim)', border:'var(--blue-b)', detail:'Prompts reused. Logic rebuilt in Semantic Kernel. 1-2 weeks.' },
+        { label:'Phase 3', lang:'C# — Full pipeline', color:'var(--blue)', bg:'var(--blue-dim)', border:'var(--blue-b)', detail:'Same as Option A from here. Clean. One codebase.' }
+      ]
+    },
+    C: {
+      color: 'var(--purple)', bg: 'var(--purple-dim)', border: 'var(--purple-b)',
+      tag: 'Recommended for your profile',
+      title: 'Option C — Python throughout',
+      why: 'You have a dedicated Python or AI team member who will own the agent long-term, separate from the .NET team. The split ownership model is clean — AI team owns the agent, .NET team owns the application. The cross-language HTTP boundary is a trade-off you are comfortable with, and the two-codebase model suits your team structure.',
+      phases: [
+        { label:'Phase 1', lang:'Python — Pure', color:'var(--teal)', bg:'var(--teal-dim)', border:'var(--teal-b)', detail:'Fast shadow mode. AI person owns it. No .NET involvement.' },
+        { label:'Phase 2', lang:'Python — FastAPI', color:'var(--teal)', bg:'var(--teal-dim)', border:'var(--teal-b)', detail:'FastAPI service deployed. .NET adds one HTTP call.' },
+        { label:'Phase 3', lang:'Python — Extended', color:'var(--teal)', bg:'var(--teal-dim)', border:'var(--teal-b)', detail:'Full pipeline in Python service. Two codebases long-term.' }
+      ]
+    },
+    D: {
+      color: 'var(--amber)', bg: 'var(--amber-dim)', border: 'var(--amber-b)',
+      tag: 'Recommended for your profile',
+      title: 'Option D — Python shadow, decide at Phase 2',
+      why: 'Ownership is unclear, or you need more information before committing to a production language. Python shadow mode gets you started immediately while the team works out the Phase 2 decision. Set a hard deadline for the decision — end of Week 4 — and stick to it. Do not let Option D become an indefinite deferral.',
+      phases: [
+        { label:'Phase 1', lang:'Python — Pure', color:'var(--teal)', bg:'var(--teal-dim)', border:'var(--teal-b)', detail:'Fast start. No language commitment yet.' },
+        { label:'Phase 2', lang:'C# or Python — decide', color:'var(--amber)', bg:'var(--amber-dim)', border:'var(--amber-b)', detail:'Decision point. Hard deadline at end of Week 4.' },
+        { label:'Phase 3', lang:'Follow chosen path', color:'var(--amber)', bg:'var(--amber-dim)', border:'var(--amber-b)', detail:'Commit to one language. Do not carry both.' }
+      ]
+    }
+  };
+
+  const r = results[winner];
+  const card = document.getElementById('result-card');
+  card.style.background = r.bg;
+  card.style.borderColor = r.border;
+
+  document.getElementById('result-tag').style.color = r.color;
+  document.getElementById('result-tag').textContent = r.tag;
+  document.getElementById('result-title').textContent = r.title;
+  document.getElementById('result-why').style.color = 'rgba(255,255,255,0.75)';
+  document.getElementById('result-why').textContent = r.why;
+
+  const journey = document.getElementById('result-journey');
+  journey.innerHTML = r.phases.map(p => `
+    <div class="result-phase" style="background:${p.bg};border-color:${p.border}">
+      <div class="result-phase-label" style="color:${p.color}">${p.label}</div>
+      <div class="result-phase-lang" style="color:${p.color}">${p.lang}</div>
+      <div class="result-phase-detail" style="color:rgba(255,255,255,0.6)">${p.detail}</div>
+    </div>`).join('');
+
+  card.classList.add('show');
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cp(btn) {
+  const pre = btn.closest('.code-wrap').querySelector('pre');
+  navigator.clipboard.writeText(pre.innerText).then(() => {
+    btn.textContent = 'Copied'; btn.classList.add('done');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 2000);
+  });
+}
+</script>
+</body>
+</html>

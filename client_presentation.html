@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agents for Recruitment Automation</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Serif+Display&display=swap');
+  :root {
+    --navy: #0f2342;
+    --navy-mid: #1a3a5c;
+    --navy-light: #2a5080;
+    --sky: #e8eef5;
+    --sky-mid: #c8d8ea;
+    --teal: #0e6b52;
+    --teal-light: #e4f2ee;
+    --teal-border: #5DCAA5;
+    --amber: #96530a;
+    --amber-light: #fdf0e0;
+    --amber-border: #FAC775;
+    --purple: #534AB7;
+    --purple-light: #EEEDFE;
+    --purple-border: #AFA9EC;
+    --ink: #1a1917;
+    --ink-mid: #4a4844;
+    --ink-light: #8a8880;
+    --paper: #ffffff;
+    --paper-tint: #f7f6f3;
+    --rule: #e4e1d8;
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-display: 'DM Serif Display', Georgia, serif;
+    --slide-h: 100vh;
+  }
+
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: var(--font-body); background: var(--navy); color: var(--ink); }
+
+  /* Slide container */
+  .slides { width: 100%; height: 100vh; position: relative; }
+  .slide { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; }
+  .slide.active { display: flex; }
+
+  /* Navigation */
+  .nav { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 100; background: rgba(15,35,66,0.85); backdrop-filter: blur(8px); border-radius: 40px; padding: 8px 16px; border: 0.5px solid rgba(255,255,255,0.12); }
+  .nav-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.3); cursor: pointer; transition: all 0.2s; border: none; }
+  .nav-dot.active { background: #fff; width: 20px; border-radius: 4px; }
+  .nav-btn { background: none; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 16px; padding: 2px 6px; font-family: var(--font-body); transition: color 0.15s; }
+  .nav-btn:hover { color: #fff; }
+  .slide-counter { font-size: 11px; color: rgba(255,255,255,0.4); padding: 0 6px; font-family: var(--font-body); }
+
+  /* Keyboard hint */
+  .key-hint { position: fixed; bottom: 24px; right: 24px; font-size: 10px; color: rgba(255,255,255,0.25); z-index: 100; }
+
+  /* ============ SLIDE 1 — COVER ============ */
+  #slide-1 { background: var(--navy); justify-content: center; align-items: center; text-align: center; }
+  .cover-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 50%, rgba(42,80,128,0.5) 0%, transparent 60%), radial-gradient(ellipse at 70% 20%, rgba(14,107,82,0.25) 0%, transparent 50%); }
+  .cover-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 60px 60px; }
+  .cover-content { position: relative; z-index: 1; max-width: 600px; padding: 2rem; }
+  .cover-tag { display: inline-block; font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal-border); background: rgba(14,107,82,0.15); border: 0.5px solid rgba(93,202,165,0.3); border-radius: 20px; padding: 5px 16px; margin-bottom: 1.5rem; }
+  .cover-title { font-family: var(--font-display); font-size: clamp(32px, 5vw, 52px); color: #fff; line-height: 1.15; margin-bottom: 1rem; }
+  .cover-sub { font-size: 15px; color: rgba(255,255,255,0.6); line-height: 1.7; margin-bottom: 2rem; max-width: 440px; margin-left: auto; margin-right: auto; }
+  .cover-meta { display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap; }
+  .cover-meta-item { font-size: 12px; color: rgba(255,255,255,0.4); text-align: center; }
+  .cover-meta-item strong { display: block; color: rgba(255,255,255,0.8); font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+  .cover-agenda { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 2rem; max-width: 560px; margin-left: auto; margin-right: auto; }
+  .agenda-item { background: rgba(255,255,255,0.05); border: 0.5px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 14px; text-align: left; }
+  .agenda-num { font-size: 10px; color: var(--teal-border); font-weight: 500; margin-bottom: 4px; }
+  .agenda-text { font-size: 11px; color: rgba(255,255,255,0.7); line-height: 1.4; }
+
+  /* ============ SLIDE 2 — AS-IS PROCESS ============ */
+  #slide-2 { background: var(--paper-tint); }
+  .slide-header { background: var(--navy); color: #fff; padding: 1.25rem 2.5rem; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .slide-header-title { font-size: 18px; font-weight: 500; }
+  .slide-header-sub { font-size: 12px; opacity: 0.5; margin-top: 2px; }
+  .slide-num-badge { font-size: 11px; color: rgba(255,255,255,0.4); }
+  .slide-body { flex: 1; overflow-y: auto; padding: 1.5rem 2.5rem; }
+  .process-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .process-card { background: var(--paper); border: 0.5px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+  .process-card.highlight { border-color: var(--teal-border); background: var(--teal-light); }
+  .process-card.manual { border-color: var(--amber-border); background: var(--amber-light); }
+  .process-num { font-size: 10px; font-weight: 500; color: var(--ink-light); margin-bottom: 4px; }
+  .process-title { font-size: 12px; font-weight: 500; color: var(--ink); margin-bottom: 4px; line-height: 1.4; }
+  .process-note { font-size: 11px; color: var(--ink-light); line-height: 1.4; }
+  .legend { display: flex; gap: 20px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-mid); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  /* ============ SLIDE 3 — WHERE AI FITS ============ */
+  #slide-3 { background: var(--paper-tint); }
+  .zone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .zone-card { border-radius: 12px; padding: 1.25rem; border: 0.5px solid; }
+  .zone-title { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .zone-sub { font-size: 11px; margin-bottom: 14px; opacity: 0.7; }
+  .zone-stages { display: flex; flex-direction: column; gap: 6px; }
+  .zone-stage { font-size: 11px; padding: 5px 10px; border-radius: 6px; background: rgba(255,255,255,0.6); line-height: 1.4; }
+
+  /* ============ SLIDE 4 — WHAT IS AN AGENT ============ */
+  #slide-4 { background: var(--navy); }
+  .agent-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0; flex: 1; }
+  .agent-col { padding: 2.5rem; }
+  .agent-col-left { border-right: 0.5px solid rgba(255,255,255,0.1); }
+  .agent-col-title { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 1.25rem; }
+  .agent-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 0.5px solid; }
+  .agent-row:last-child { border-bottom: none; }
+  .agent-label { font-size: 12px; line-height: 1.5; flex: 1; }
+  .mental-model { background: rgba(255,255,255,0.05); border: 0.5px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1.5rem; margin-top: 1rem; }
+  .mental-model-q { font-size: 11px; color: rgba(255,255,255,0.4); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.07em; }
+  .mental-model-a { font-size: 14px; color: rgba(255,255,255,0.9); line-height: 1.7; font-style: italic; }
+  .slide-header-dark { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.9); border-bottom: 0.5px solid rgba(255,255,255,0.08); padding: 1.25rem 2.5rem; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+
+  /* ============ SLIDE 5 — ARCHITECTURE ============ */
+  #slide-5 { background: var(--paper-tint); }
+  .arch-layer { display: flex; gap: 10px; align-items: stretch; }
+  .arch-tag { width: 64px; min-width: 64px; display: flex; align-items: center; justify-content: flex-end; }
+  .arch-tag span { font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; writing-mode: vertical-rl; transform: rotate(180deg); }
+  .arch-body { flex: 1; border-radius: 8px; padding: 10px 14px; border: 0.5px solid; }
+  .arch-note { font-size: 10px; margin-bottom: 6px; opacity: 0.8; }
+  .arch-boxes { display: flex; gap: 6px; }
+  .arch-box { background: var(--paper); border: 0.5px solid var(--rule); border-radius: 6px; padding: 8px 10px; flex: 1; min-width: 0; }
+  .arch-box-lbl { font-size: 11px; font-weight: 500; line-height: 1.3; }
+  .arch-box-sub { font-size: 10px; color: var(--ink-light); margin-top: 2px; line-height: 1.3; }
+  .arch-arr { display: flex; align-items: center; gap: 8px; padding-left: 74px; margin: 3px 0; }
+  .arch-arr-inner { display: flex; flex-direction: column; align-items: center; }
+  .arch-arr-inner div { width: 1px; height: 8px; background: var(--rule); }
+  .arch-arr-inner span { font-size: 12px; color: var(--ink-light); line-height: 1; }
+  .arch-arr-lbl { font-size: 10px; color: var(--ink-light); }
+  .arch-message { margin-top: 12px; padding: 10px 14px; background: var(--sky); border-radius: 8px; font-size: 12px; color: var(--navy-mid); line-height: 1.6; border-left: 3px solid var(--navy-mid); }
+
+  /* ============ SLIDE 6 — DEMO ============ */
+  #slide-6 { background: #0d1f38; }
+  .demo-layout { display: grid; grid-template-columns: 1fr 2fr; gap: 0; flex: 1; overflow: hidden; }
+  .demo-sidebar { padding: 2rem; border-right: 0.5px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 12px; }
+  .demo-main { padding: 1.5rem; overflow-y: auto; }
+  .demo-step { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px 14px; cursor: pointer; transition: all 0.2s; }
+  .demo-step.active { background: rgba(14,107,82,0.2); border-color: var(--teal-border); }
+  .demo-step-num { font-size: 10px; color: var(--teal-border); font-weight: 500; margin-bottom: 4px; }
+  .demo-step-title { font-size: 12px; color: rgba(255,255,255,0.8); font-weight: 500; }
+  .demo-step-sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; line-height: 1.4; }
+  .demo-panel { display: none; }
+  .demo-panel.active { display: block; }
+  .demo-panel-title { font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.9); margin-bottom: 1rem; }
+  .demo-input-area { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  .demo-input-label { font-size: 10px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  .demo-input-text { font-size: 12px; color: rgba(255,255,255,0.8); line-height: 1.7; }
+  .demo-run-btn { background: var(--teal); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: var(--font-body); transition: opacity 0.2s; width: 100%; margin-bottom: 14px; }
+  .demo-run-btn:hover { opacity: 0.85; }
+  .demo-output { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px; display: none; }
+  .demo-output.visible { display: block; }
+  .demo-output-label { font-size: 10px; color: var(--teal-border); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+  .demo-field { display: flex; justify-content: space-between; align-items: flex-start; padding: 7px 0; border-bottom: 0.5px solid rgba(255,255,255,0.06); gap: 12px; }
+  .demo-field:last-child { border-bottom: none; }
+  .demo-field-key { font-size: 11px; color: rgba(255,255,255,0.4); white-space: nowrap; }
+  .demo-field-val { font-size: 12px; color: rgba(255,255,255,0.85); text-align: right; line-height: 1.4; }
+  .demo-thinking { font-size: 11px; color: rgba(255,255,255,0.35); font-style: italic; margin-bottom: 10px; line-height: 1.6; }
+  .candidate-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid rgba(255,255,255,0.06); }
+  .candidate-row:last-child { border-bottom: none; }
+  .rank-badge { width: 24px; height: 24px; min-width: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; }
+  .candidate-name { font-size: 13px; color: rgba(255,255,255,0.85); font-weight: 500; flex: 1; }
+  .candidate-score { font-size: 12px; font-weight: 500; }
+  .skill-pill { display: inline-block; font-size: 10px; background: rgba(255,255,255,0.08); border: 0.5px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 2px 8px; margin: 2px 3px 2px 0; color: rgba(255,255,255,0.6); }
+  .skill-pill.match { background: rgba(14,107,82,0.25); border-color: var(--teal-border); color: var(--teal-border); }
+  .thinking-bar { height: 2px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; margin-bottom: 12px; }
+  .thinking-fill { height: 100%; background: var(--teal-border); border-radius: 2px; animation: load 1.5s ease-out forwards; }
+  @keyframes load { from { width: 0; } to { width: 100%; } }
+
+  /* ============ SLIDE 7 — PHASE ROLLOUT ============ */
+  #slide-7 { background: var(--paper-tint); }
+  .phase-timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .phase-card { border-radius: 12px; padding: 1.25rem; border: 0.5px solid; background: var(--paper); }
+  .phase-badge { display: inline-block; font-size: 10px; font-weight: 500; padding: 3px 12px; border-radius: 20px; border: 0.5px solid; margin-bottom: 10px; }
+  .phase-title { font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+  .phase-period { font-size: 11px; color: var(--ink-light); margin-bottom: 12px; }
+  .phase-stages { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+  .phase-stage { font-size: 11px; color: var(--ink-mid); padding: 5px 10px; border-radius: 5px; line-height: 1.4; }
+  .phase-outcome-box { border-radius: 8px; padding: 10px 12px; }
+  .phase-outcome-label { font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+  .phase-outcome-text { font-size: 11px; line-height: 1.5; }
+  .phase-connector { display: flex; align-items: center; justify-content: center; color: var(--ink-light); font-size: 18px; }
+
+  /* ============ SLIDE 8 — DECISIONS ============ */
+  #slide-8 { background: var(--navy); }
+  .dec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dec-card-c { background: rgba(255,255,255,0.04); border: 0.5px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 1.25rem; }
+  .dec-num-c { width: 28px; height: 28px; min-width: 28px; border-radius: 6px; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 12px; color: rgba(255,255,255,0.5); font-weight: 500; margin-bottom: 10px; }
+  .dec-q { font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.9); line-height: 1.4; margin-bottom: 6px; }
+  .dec-ctx { font-size: 11px; color: rgba(255,255,255,0.4); line-height: 1.5; margin-bottom: 12px; }
+  .dec-opts-c { display: flex; flex-direction: column; gap: 5px; }
+  .dec-opt-c { font-size: 11px; color: rgba(255,255,255,0.55); padding: 7px 10px; border-radius: 6px; border: 0.5px solid rgba(255,255,255,0.08); cursor: pointer; transition: all 0.15s; line-height: 1.4; }
+  .dec-opt-c:hover, .dec-opt-c.selected { background: rgba(14,107,82,0.2); border-color: var(--teal-border); color: rgba(255,255,255,0.9); }
+  .dec-footer { margin-top: 1.5rem; padding: 14px 16px; background: rgba(14,107,82,0.12); border: 0.5px solid rgba(93,202,165,0.25); border-radius: 10px; display: none; }
+  .dec-footer.show { display: block; }
+  .dec-footer-text { font-size: 12px; color: rgba(255,255,255,0.6); line-height: 1.6; }
+  .dec-footer-text strong { color: var(--teal-border); font-weight: 500; }
+
+  /* ============ SLIDE 9 — NEXT STEPS ============ */
+  #slide-9 { background: var(--navy); }
+  .next-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0; flex: 1; }
+  .next-col { padding: 2rem 2.5rem; }
+  .next-col-left { border-right: 0.5px solid rgba(255,255,255,0.08); }
+  .next-col-title { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 1.25rem; }
+  .next-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 0.5px solid rgba(255,255,255,0.06); }
+  .next-item:last-child { border-bottom: none; }
+  .next-icon { width: 28px; height: 28px; min-width: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .next-item-title { font-size: 13px; color: rgba(255,255,255,0.85); font-weight: 500; line-height: 1.4; }
+  .next-item-sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 3px; line-height: 1.4; }
+  .closing-box { background: rgba(14,107,82,0.12); border: 0.5px solid rgba(93,202,165,0.25); border-radius: 12px; padding: 1.5rem; margin: 1.5rem 2.5rem; }
+  .closing-text { font-family: var(--font-display); font-size: 18px; color: rgba(255,255,255,0.85); line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="slides">
+
+  <!-- SLIDE 1: COVER -->
+  <div class="slide active" id="slide-1">
+    <div class="cover-bg"></div>
+    <div class="cover-grid"></div>
+    <div class="cover-content">
+      <div class="cover-tag">AI Transformation — Recruitment</div>
+      <div class="cover-title">AI Agents for Recruitment Automation</div>
+      <div class="cover-sub">How intelligent agents can transform your 17-stage recruitment process — from JD intake to shortlist delivery.</div>
+      <div class="cover-agenda">
+        <div class="agenda-item"><div class="agenda-num">01</div><div class="agenda-text">Your process today</div></div>
+        <div class="agenda-item"><div class="agenda-num">02</div><div class="agenda-text">Where AI fits</div></div>
+        <div class="agenda-item"><div class="agenda-num">03</div><div class="agenda-text">What an agent is</div></div>
+        <div class="agenda-item"><div class="agenda-num">04</div><div class="agenda-text">Architecture overview</div></div>
+        <div class="agenda-item"><div class="agenda-num">05</div><div class="agenda-text">Data privacy and PII</div></div>
+        <div class="agenda-item"><div class="agenda-num">06</div><div class="agenda-text">Live demo</div></div>
+        <div class="agenda-item"><div class="agenda-num">07</div><div class="agenda-text">Phased roadmap</div></div>
+        <div class="agenda-item"><div class="agenda-num">08</div><div class="agenda-text">Decisions needed</div></div>
+        <div class="agenda-item"><div class="agenda-num">09</div><div class="agenda-text">Next steps</div></div>
+      </div>
+      <div style="margin-top:1.5rem;font-size:11px;color:rgba(255,255,255,0.25)">Press → or click to advance</div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: AS-IS PROCESS -->
+  <div class="slide" id="slide-2">
+    <div class="slide-header">
+      <div><div class="slide-header-title">Your recruitment process today</div><div class="slide-header-sub">17 stages — from requirement to onboarding</div></div>
+      <div class="slide-num-badge">02 / 09</div>
+    </div>
+    <div class="slide-body">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--teal-light);border:0.5px solid var(--teal-border)"></div>High AI opportunity</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--amber-light);border:0.5px solid var(--amber-border)"></div>Heavily manual today</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fff;border:0.5px solid var(--rule)"></div>Tool-supported</div>
+      </div>
+      <div class="process-grid">
+        <div class="process-card"><div class="process-num">Stage 0</div><div class="process-title">Requirement Initiation</div><div class="process-note">PMO receives requirement from business</div></div>
+        <div class="process-card highlight"><div class="process-num">Stage 1</div><div class="process-title">JR and JD Creation</div><div class="process-note">Workday — manual creation</div></div>
+        <div class="process-card"><div class="process-num">Stage 2</div><div class="process-title">Recruiter Assignment</div><div class="process-note">Manual assignment by manager</div></div>
+        <div class="process-card"><div class="process-num">Stage 3</div><div class="process-title">Requirement Validation</div><div class="process-note">Workday validation</div></div>
+        <div class="process-card highlight manual"><div class="process-num">Stage 4</div><div class="process-title">Job Posting</div><div class="process-note">Manual — career sites, referrals</div></div>
+        <div class="process-card manual"><div class="process-num">Stage 5</div><div class="process-title">Sourcing</div><div class="process-note">Job portals, referrals</div></div>
+        <div class="process-card highlight manual"><div class="process-num">Stage 6 ★</div><div class="process-title">Resume Screening</div><div class="process-note">Fully manual — highest volume</div></div>
+        <div class="process-card"><div class="process-num">Stage 7</div><div class="process-title">Initial Screening</div><div class="process-note">OpenAI Interview, Syne Analyzer</div></div>
+        <div class="process-card highlight manual"><div class="process-num">Stage 8 ★</div><div class="process-title">ATS Mining</div><div class="process-note">Manual past-resume search</div></div>
+        <div class="process-card"><div class="process-num">Stage 9</div><div class="process-title">L1 Interview</div><div class="process-note">Technical panel — MS Teams</div></div>
+        <div class="process-card highlight manual"><div class="process-num">Stage 10 ★</div><div class="process-title">Resume Formatting</div><div class="process-note">Manual — SFR / ResumeOD</div></div>
+        <div class="process-card"><div class="process-num">Stage 11</div><div class="process-title">L2 Interview</div><div class="process-note">HackerRank + MS Teams</div></div>
+        <div class="process-card"><div class="process-num">Stage 12</div><div class="process-title">Client Interview</div><div class="process-note">External client round</div></div>
+        <div class="process-card"><div class="process-num">Stage 13</div><div class="process-title">HR Final and Offer</div><div class="process-note">CTC negotiation, offer release</div></div>
+        <div class="process-card highlight manual"><div class="process-num">Stage 14 ★</div><div class="process-title">Offer Acceptance Tracking</div><div class="process-note">Manual follow-ups only</div></div>
+        <div class="process-card"><div class="process-num">Stage 15</div><div class="process-title">Onboarding</div><div class="process-note">Documentation initiation</div></div>
+        <div class="process-card highlight manual"><div class="process-num">Stage 16 ★</div><div class="process-title">Feedback and Analytics</div><div class="process-note">Manual entry — no real-time view</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: WHERE AI FITS -->
+  <div class="slide" id="slide-3">
+    <div class="slide-header">
+      <div><div class="slide-header-title">Where AI delivers the most value</div><div class="slide-header-sub">Not every stage needs automation — here is how to prioritise</div></div>
+      <div class="slide-num-badge">03 / 09</div>
+    </div>
+    <div class="slide-body">
+      <div class="zone-grid">
+        <div class="zone-card" style="background:var(--teal-light);border-color:var(--teal-border)">
+          <div class="zone-title" style="color:var(--teal)">Start here</div>
+          <div class="zone-sub" style="color:var(--teal)">High impact, low disruption</div>
+          <div class="zone-stages">
+            <div class="zone-stage" style="background:rgba(14,107,82,0.1);color:var(--teal)"><strong>Stage 6</strong> — Resume Screening Agent</div>
+            <div class="zone-stage" style="background:rgba(14,107,82,0.1);color:var(--teal)"><strong>Stage 10</strong> — Resume Formatting Agent</div>
+            <div class="zone-stage" style="background:rgba(14,107,82,0.1);color:var(--teal)"><strong>Stage 8</strong> — ATS Semantic Search</div>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:var(--teal);line-height:1.5">No system changes needed. Runs alongside the current process. Results measurable in weeks.</div>
+        </div>
+        <div class="zone-card" style="background:var(--sky);border-color:var(--sky-mid)">
+          <div class="zone-title" style="color:var(--navy-mid)">Phase 2</div>
+          <div class="zone-sub" style="color:var(--navy-light)">Integrate into your .NET stack</div>
+          <div class="zone-stages">
+            <div class="zone-stage"><strong>Stage 1</strong> — JD Drafting</div>
+            <div class="zone-stage"><strong>Stage 4</strong> — Multi-platform Job Posting</div>
+            <div class="zone-stage"><strong>Stage 7</strong> — Screening Summary to ATS</div>
+            <div class="zone-stage"><strong>Stage 14</strong> — Offer Follow-up Sequences</div>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:var(--navy-light);line-height:1.5">3-4 new .NET API endpoints. Agent output surfaces in Angular UI. Human approves.</div>
+        </div>
+        <div class="zone-card" style="background:var(--purple-light);border-color:var(--purple-border)">
+          <div class="zone-title" style="color:var(--purple)">Strategic horizon</div>
+          <div class="zone-sub" style="color:var(--purple)">Full pipeline — Month 3+</div>
+          <div class="zone-stages">
+            <div class="zone-stage" style="background:rgba(83,74,183,0.08);color:var(--purple)"><strong>Stages 0–8</strong> — End-to-end pipeline</div>
+            <div class="zone-stage" style="background:rgba(83,74,183,0.08);color:var(--purple)"><strong>Stage 9, 11</strong> — Interview assist</div>
+            <div class="zone-stage" style="background:rgba(83,74,183,0.08);color:var(--purple)"><strong>Stage 16</strong> — Real-time analytics</div>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:var(--purple);line-height:1.5">JD received to shortlist delivered — fully automated. Human only at L1, L2, client interview.</div>
+        </div>
+      </div>
+      <div style="margin-top:1rem;padding:12px 16px;background:var(--amber-light);border-radius:8px;border:0.5px solid var(--amber-border);font-size:12px;color:var(--amber);line-height:1.6">
+        The goal is not to automate everything. It is to remove the manual burden from your recruiters so they focus on relationships, not data entry.
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: WHAT IS AN AGENT -->
+  <div class="slide" id="slide-4">
+    <div class="slide-header-dark">
+      <div><div class="slide-header-title" style="color:#fff">What is an AI Agent?</div><div class="slide-header-sub">How it is different from rule-based automation</div></div>
+      <div class="slide-num-badge">04 / 09</div>
+    </div>
+    <div class="agent-split" style="flex:1;overflow:hidden">
+      <div class="agent-col agent-col-left">
+        <div class="agent-col-title" style="color:rgba(255,255,255,0.35)">Traditional automation</div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:#e24b4a;margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.6)">Rule-based: IF skills match THEN shortlist</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:#e24b4a;margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.6)">Breaks on edge cases and partial matches</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:#e24b4a;margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.6)">Every scenario needs explicit code</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:#e24b4a;margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.6)">One task, one function, no adaptability</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:#e24b4a;margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.6)">Cannot explain its decisions</div>
+        </div>
+      </div>
+      <div class="agent-col">
+        <div class="agent-col-title" style="color:rgba(93,202,165,0.7)">AI Agent</div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--teal-border);margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.8)">Reasoning-based: understands context, partial matches, nuance</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--teal-border);margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.8)">Handles ambiguity — flags uncertainty instead of failing</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--teal-border);margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.8)">Learns intent from instructions — no code per scenario</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--teal-border);margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.8)">Chains multiple tasks autonomously across your existing systems</div>
+        </div>
+        <div class="agent-row" style="border-color:rgba(255,255,255,0.06)">
+          <div style="width:8px;height:8px;min-width:8px;border-radius:50%;background:var(--teal-border);margin-top:4px"></div>
+          <div class="agent-label" style="color:rgba(255,255,255,0.8)">Explains every decision — full audit trail</div>
+        </div>
+        <div class="mental-model">
+          <div class="mental-model-q">In plain language</div>
+          <div class="mental-model-a">"An agent is like a smart team member who can read a JD, decide what to do next, use your existing systems as tools, and escalate to a human when it is not sure — all without you writing a rule for every situation."</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: ARCHITECTURE -->
+  <div class="slide" id="slide-5">
+    <div class="slide-header">
+      <div><div class="slide-header-title">How it fits your existing stack</div><div class="slide-header-sub">.NET + Workday + SQL Server — nothing gets replaced</div></div>
+      <div class="slide-num-badge">05 / 09</div>
+    </div>
+    <div class="slide-body">
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div class="arch-layer">
+          <div class="arch-tag"><span style="color:#0F6E56">Trigger</span></div>
+          <div class="arch-body" style="background:#E1F5EE55;border-color:#5DCAA5">
+            <div class="arch-note" style="color:#0F6E56">What starts the agent</div>
+            <div class="arch-boxes">
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#0F6E56">Email arrives</div><div class="arch-box-sub">Shared Outlook inbox</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#0F6E56">Scheduled job</div><div class="arch-box-sub">Azure Logic App</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#0F6E56">Manual trigger</div><div class="arch-box-sub">Angular UI button</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="arch-arr"><div class="arch-arr-inner"><div></div><span>↓</span></div><span class="arch-arr-lbl">starts the agent</span></div>
+        <div class="arch-layer">
+          <div class="arch-tag"><span style="color:#534AB7">Agent</span></div>
+          <div class="arch-body" style="background:#EEEDFE55;border-color:#AFA9EC">
+            <div class="arch-note" style="color:#534AB7">Semantic Kernel + Azure OpenAI — new component, C# native — fits your .NET stack</div>
+            <div class="arch-boxes">
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#534AB7">JD Parser</div><div class="arch-box-sub">Extracts structured fields</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#534AB7">Bench Matcher</div><div class="arch-box-sub">Scores candidates</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#534AB7">Shortlist Agent</div><div class="arch-box-sub">Ranks, flags conflicts</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#534AB7">Notifier</div><div class="arch-box-sub">Teams and Outlook</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="arch-arr"><div class="arch-arr-inner"><div></div><span>↓</span></div><span class="arch-arr-lbl">calls your existing .NET services as tools</span></div>
+        <div class="arch-layer">
+          <div class="arch-tag"><span style="color:#185FA5">Tools</span></div>
+          <div class="arch-body" style="background:#E6F1FB55;border-color:#85B7EB">
+            <div class="arch-note" style="color:#185FA5">Your existing .NET service methods — decorated as agent tools. No rewrite required.</div>
+            <div class="arch-boxes">
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#185FA5">/api/bench/query</div><div class="arch-box-sub">SQL Server</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#185FA5">/api/candidate/get</div><div class="arch-box-sub">SQL Server</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#185FA5">/api/shortlist/post</div><div class="arch-box-sub">SQL Server</div></div>
+              <div class="arch-box"><div class="arch-box-lbl" style="color:#185FA5">/api/notify/send</div><div class="arch-box-sub">Teams / Outlook</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="arch-arr"><div class="arch-arr-inner"><div></div><span>↓</span></div><span class="arch-arr-lbl">reads and writes to existing data layer</span></div>
+        <div class="arch-layer">
+          <div class="arch-tag"><span style="color:#5F5E5A">Data</span></div>
+          <div class="arch-body" style="background:#F1EFE855;border-color:#B4B2A9">
+            <div class="arch-boxes">
+              <div class="arch-box"><div class="arch-box-lbl">SQL Server</div><div class="arch-box-sub">Bench, candidates, JRs, audit log</div></div>
+              <div class="arch-box"><div class="arch-box-lbl">Workday</div><div class="arch-box-sub">JR records, employee master</div></div>
+              <div class="arch-box"><div class="arch-box-lbl">SharePoint / Blob</div><div class="arch-box-sub">Resumes, formatted docs</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="arch-message">The agent does not replace your .NET backend. It calls it. Your existing codebase stays intact — the team adds a thin orchestration layer on top.</div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: DATA PRIVACY -->
+  <div class="slide" id="slide-6">
+    <div class="slide-header">
+      <div><div class="slide-header-title">Data privacy and PII — how we handle it</div><div class="slide-header-sub">Your candidate data stays protected — four architecture options</div></div>
+      <div class="slide-num-badge">06 / 10</div>
+    </div>
+    <div class="slide-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+        <!-- What AI needs vs what PII is -->
+        <div style="background:#FCEBEB;border:0.5px solid #F09595;border-radius:10px;padding:14px">
+          <div style="font-size:10px;font-weight:500;color:#A32D2D;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:10px">What PII looks like — must be protected</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:#E24B4A"></div><div style="font-size:12px;color:#791F1F">Name, email, phone number</div></div>
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:#E24B4A"></div><div style="font-size:12px;color:#791F1F">Date of birth, address</div></div>
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:#E24B4A"></div><div style="font-size:12px;color:#791F1F">Exact salary figures</div></div>
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:#E24B4A"></div><div style="font-size:12px;color:#791F1F">Photo, personal documents</div></div>
+          </div>
+          <div style="margin-top:10px;padding-top:8px;border-top:0.5px solid #F09595;font-size:11px;color:#A32D2D;line-height:1.5">The agent must never receive this information</div>
+        </div>
+        <div style="background:var(--teal-light);border:0.5px solid var(--teal-border);border-radius:10px;padding:14px">
+          <div style="font-size:10px;font-weight:500;color:var(--teal);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:10px">What the agent actually needs</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:var(--teal-border)"></div><div style="font-size:12px;color:var(--teal)">Skills: Java, Spring Boot, Microservices</div></div>
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:var(--teal-border)"></div><div style="font-size:12px;color:var(--teal)">Experience: 6 years</div></div>
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:var(--teal-border)"></div><div style="font-size:12px;color:var(--teal)">Location: Pune. Notice period: 30 days</div></div>
+            <div style="display:flex;gap:8px;align-items:center"><div style="width:6px;height:6px;min-width:6px;border-radius:50%;background:var(--teal-border)"></div><div style="font-size:12px;color:var(--teal)">CTC band: 15–18 LPA</div></div>
+          </div>
+          <div style="margin-top:10px;padding-top:8px;border-top:0.5px solid var(--teal-border);font-size:11px;color:var(--teal);line-height:1.5">Anonymised attributes only — no identity exposed</div>
+        </div>
+      </div>
+      <!-- 4 options -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">
+        <div style="background:var(--paper);border:0.5px solid var(--teal-border);border-top:2px solid var(--teal-border);border-radius:8px;padding:12px">
+          <div style="font-size:10px;font-weight:500;color:var(--teal);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px">Option 1</div>
+          <div style="font-size:12px;font-weight:500;margin-bottom:6px">Anonymise before sending</div>
+          <div style="font-size:11px;color:var(--ink-mid);line-height:1.5">.NET strips name and contact before anything reaches the AI. Score mapped back inside SQL Server.</div>
+          <div style="margin-top:8px;font-size:10px;font-weight:500;color:var(--teal)">Recommended start</div>
+        </div>
+        <div style="background:var(--paper);border:0.5px solid var(--sky-mid);border-top:2px solid var(--navy-mid);border-radius:8px;padding:12px">
+          <div style="font-size:10px;font-weight:500;color:var(--navy-mid);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px">Option 2</div>
+          <div style="font-size:12px;font-weight:500;margin-bottom:6px">Azure OpenAI — no data retention</div>
+          <div style="font-size:11px;color:var(--ink-mid);line-height:1.5">Data stays in Azure tenancy. Not used for training. India region available. Microsoft DPA covers compliance.</div>
+          <div style="margin-top:8px;font-size:10px;font-weight:500;color:var(--navy-mid)">Best for Azure customers</div>
+        </div>
+        <div style="background:var(--paper);border:0.5px solid var(--amber-border);border-top:2px solid var(--amber);border-radius:8px;padding:12px">
+          <div style="font-size:10px;font-weight:500;color:var(--amber);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px">Option 3</div>
+          <div style="font-size:12px;font-weight:500;margin-bottom:6px">On-premise LLM</div>
+          <div style="font-size:11px;color:var(--ink-mid);line-height:1.5">LLM hosted inside your infrastructure. Ollama with open-source model or Azure private endpoint. No external API call.</div>
+          <div style="margin-top:8px;font-size:10px;font-weight:500;color:var(--amber)">If external API blocked</div>
+        </div>
+        <div style="background:var(--paper);border:0.5px solid var(--rule);border-top:2px solid var(--ink-light);border-radius:8px;padding:12px">
+          <div style="font-size:10px;font-weight:500;color:var(--ink-light);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px">Option 4</div>
+          <div style="font-size:12px;font-weight:500;margin-bottom:6px">Structured data only</div>
+          <div style="font-size:11px;color:var(--ink-mid);line-height:1.5">.NET parses resumes into JSON fields. AI compares structured profiles only. Raw resume never leaves the system.</div>
+          <div style="margin-top:8px;font-size:10px;font-weight:500;color:var(--ink-light)">Most privacy-safe</div>
+        </div>
+      </div>
+      <div style="padding:12px 16px;background:var(--sky);border-radius:8px;border-left:3px solid var(--navy-mid);font-size:12px;color:var(--navy-mid);line-height:1.6">
+        PII is not a reason to stop. It is a reason to design carefully. The right option depends on your security policy — and that determines the architecture, not the other way around.
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: DEMO -->
+  <div class="slide" id="slide-7">
+    <div class="slide-header-dark">
+      <div><div class="slide-header-title" style="color:#fff">Live demo — see the agent in action</div><div class="slide-header-sub">Simulated against a mock recruitment dataset</div></div>
+      <div class="slide-num-badge">07 / 10</div>
+    </div>
+    <div class="demo-layout">
+      <div class="demo-sidebar">
+        <div style="font-size:10px;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Demo scenarios</div>
+        <div class="demo-step active" onclick="switchDemo(0,this)">
+          <div class="demo-step-num">Demo 01</div>
+          <div class="demo-step-title">JD Parser Agent</div>
+          <div class="demo-step-sub">Extracts structured fields from a raw job description</div>
+        </div>
+        <div class="demo-step" onclick="switchDemo(1,this)">
+          <div class="demo-step-num">Demo 02</div>
+          <div class="demo-step-title">Bench Matching Agent</div>
+          <div class="demo-step-sub">Queries bench pool and ranks candidates against JD</div>
+        </div>
+        <div style="margin-top:auto;padding:12px;background:rgba(255,255,255,0.03);border:0.5px solid rgba(255,255,255,0.06);border-radius:8px">
+          <div style="font-size:10px;color:rgba(255,255,255,0.3);margin-bottom:6px">Note</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);line-height:1.6">Demos run on mock data. In production, the agent calls your live .NET APIs.</div>
+        </div>
+      </div>
+      <div class="demo-main">
+        <!-- Demo 0: JD Parser -->
+        <div class="demo-panel active" id="demo-panel-0">
+          <div class="demo-panel-title">JD Parser Agent</div>
+          <div class="demo-input-area">
+            <div class="demo-input-label">Input — Raw Job Description</div>
+            <div class="demo-input-text">We are looking for a Senior Java Developer with 5+ years of experience in Spring Boot and Microservices. The role is based in Pune with hybrid working. Strong knowledge of REST APIs, SQL, and CI/CD pipelines required. Experience with AWS or Azure is preferred. Notice period should not exceed 45 days. Budget: 18–22 LPA.</div>
+          </div>
+          <button class="demo-run-btn" onclick="runDemo0()">Run JD Parser Agent</button>
+          <div class="demo-output" id="demo0-output">
+            <div class="thinking-bar"><div class="thinking-fill"></div></div>
+            <div class="demo-thinking" id="demo0-thinking"></div>
+            <div class="demo-output-label">Structured output</div>
+            <div class="demo-field"><span class="demo-field-key">Job title</span><span class="demo-field-val">Senior Java Developer</span></div>
+            <div class="demo-field"><span class="demo-field-key">Experience</span><span class="demo-field-val">5+ years</span></div>
+            <div class="demo-field"><span class="demo-field-key">Location</span><span class="demo-field-val">Pune — hybrid</span></div>
+            <div class="demo-field"><span class="demo-field-key">Required skills</span><span class="demo-field-val">Java, Spring Boot, Microservices, REST APIs, SQL, CI/CD</span></div>
+            <div class="demo-field"><span class="demo-field-key">Preferred skills</span><span class="demo-field-val">AWS or Azure</span></div>
+            <div class="demo-field"><span class="demo-field-key">Notice period max</span><span class="demo-field-val">45 days</span></div>
+            <div class="demo-field"><span class="demo-field-key">CTC range</span><span class="demo-field-val">18–22 LPA</span></div>
+            <div class="demo-field"><span class="demo-field-key">Validation flags</span><span class="demo-field-val" style="color:#5DCAA5">None — all fields complete</span></div>
+          </div>
+        </div>
+        <!-- Demo 1: Bench Matcher -->
+        <div class="demo-panel" id="demo-panel-1">
+          <div class="demo-panel-title">Bench Matching Agent</div>
+          <div class="demo-input-area">
+            <div class="demo-input-label">Input — Parsed JD Requirements</div>
+            <div class="demo-input-text">Role: Senior Java Developer. Required: Java, Spring Boot, Microservices. Location: Pune. Min experience: 5 years. Notice period: max 45 days. CTC: 18–22 LPA.</div>
+          </div>
+          <button class="demo-run-btn" onclick="runDemo1()">Run Bench Matching Agent</button>
+          <div class="demo-output" id="demo1-output">
+            <div class="thinking-bar"><div class="thinking-fill"></div></div>
+            <div class="demo-thinking" id="demo1-thinking"></div>
+            <div class="demo-output-label">Ranked shortlist — top 3 from bench pool</div>
+            <div class="candidate-row">
+              <div class="rank-badge" style="background:rgba(14,107,82,0.25);color:#5DCAA5">1</div>
+              <div style="flex:1">
+                <div class="candidate-name">Candidate A</div>
+                <div style="margin-top:4px"><span class="skill-pill match">Java</span><span class="skill-pill match">Spring Boot</span><span class="skill-pill match">Microservices</span><span class="skill-pill match">REST APIs</span><span class="skill-pill">AWS</span></div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:4px">6 yrs exp · Pune · 25 day NP · 19 LPA</div>
+              </div>
+              <div class="candidate-score" style="color:#5DCAA5">94%</div>
+            </div>
+            <div class="candidate-row">
+              <div class="rank-badge" style="background:rgba(24,95,165,0.25);color:#85B7EB">2</div>
+              <div style="flex:1">
+                <div class="candidate-name">Candidate B</div>
+                <div style="margin-top:4px"><span class="skill-pill match">Java</span><span class="skill-pill match">Spring Boot</span><span class="skill-pill">Hibernate</span><span class="skill-pill match">REST APIs</span><span class="skill-pill match">SQL</span></div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:4px">5 yrs exp · Pune · 30 day NP · 17 LPA</div>
+              </div>
+              <div class="candidate-score" style="color:#85B7EB">81%</div>
+            </div>
+            <div class="candidate-row">
+              <div class="rank-badge" style="background:rgba(186,117,23,0.2);color:#FAC775">3</div>
+              <div style="flex:1">
+                <div class="candidate-name">Candidate C</div>
+                <div style="margin-top:4px"><span class="skill-pill match">Java</span><span class="skill-pill">Spring MVC</span><span class="skill-pill match">REST APIs</span><span class="skill-pill match">SQL</span></div>
+                <div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:4px">7 yrs exp · Nashik · 45 day NP · 20 LPA ⚠ location mismatch</div>
+              </div>
+              <div class="candidate-score" style="color:#FAC775">67%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 8: PHASE ROLLOUT -->
+  <div class="slide" id="slide-8">
+    <div class="slide-header">
+      <div><div class="slide-header-title">Phased rollout — getting there in stages</div><div class="slide-header-sub">Each phase delivers standalone value before the next begins</div></div>
+      <div class="slide-num-badge">08 / 10</div>
+    </div>
+    <div class="slide-body">
+      <div class="phase-timeline">
+        <div class="phase-card" style="border-color:var(--teal-border)">
+          <div class="phase-badge" style="background:var(--teal-light);border-color:var(--teal-border);color:var(--teal)">Phase 1</div>
+          <div class="phase-title">Prove it works</div>
+          <div class="phase-period">Month 1 — Shadow mode</div>
+          <div class="phase-stages">
+            <div class="phase-stage" style="background:var(--teal-light)">Stage 6 — Resume Screening Agent</div>
+            <div class="phase-stage" style="background:var(--teal-light)">Stage 10 — Resume Formatting Agent</div>
+          </div>
+          <div style="font-size:11px;color:var(--ink-mid);margin-bottom:10px;line-height:1.5">No system changes. AI team only. Runs in parallel with live process.</div>
+          <div class="phase-outcome-box" style="background:var(--teal-light)">
+            <div class="phase-outcome-label" style="color:var(--teal)">Management outcome</div>
+            <div class="phase-outcome-text" style="color:var(--teal)">AI matched human accuracy at 10x speed. Side-by-side report for leadership.</div>
+          </div>
+        </div>
+
+        <div class="phase-card" style="border-color:var(--sky-mid)">
+          <div class="phase-badge" style="background:var(--sky);border-color:var(--sky-mid);color:var(--navy-mid)">Phase 2</div>
+          <div class="phase-title">First integration</div>
+          <div class="phase-period">Month 2 — Agent into Angular UI</div>
+          <div class="phase-stages">
+            <div class="phase-stage" style="background:var(--sky)">Stage 1 — JD Drafting</div>
+            <div class="phase-stage" style="background:var(--sky)">Stage 4 — Job Post Generation</div>
+            <div class="phase-stage" style="background:var(--sky)">Stage 14 — Offer Follow-up</div>
+          </div>
+          <div style="font-size:11px;color:var(--ink-mid);margin-bottom:10px;line-height:1.5">3-4 new .NET API endpoints. Recruiter approves every AI suggestion.</div>
+          <div class="phase-outcome-box" style="background:var(--sky)">
+            <div class="phase-outcome-label" style="color:var(--navy-mid)">Management outcome</div>
+            <div class="phase-outcome-text" style="color:var(--navy-mid)">Hours saved per recruiter per week. Measurable and reportable.</div>
+          </div>
+        </div>
+
+        <div class="phase-card" style="border-color:var(--purple-border)">
+          <div class="phase-badge" style="background:var(--purple-light);border-color:var(--purple-border);color:var(--purple)">Phase 3</div>
+          <div class="phase-title">Full pipeline</div>
+          <div class="phase-period">Month 3+ — End-to-end automation</div>
+          <div class="phase-stages">
+            <div class="phase-stage" style="background:var(--purple-light)">Stages 0–1 — Intake to JR</div>
+            <div class="phase-stage" style="background:var(--purple-light)">Stages 5–8 — Source to shortlist</div>
+            <div class="phase-stage" style="background:var(--purple-light)">Stage 16 — Analytics dashboard</div>
+          </div>
+          <div style="font-size:11px;color:var(--ink-mid);margin-bottom:10px;line-height:1.5">Full team. Human checkpoints at L1, L2, and client interview only.</div>
+          <div class="phase-outcome-box" style="background:var(--purple-light)">
+            <div class="phase-outcome-label" style="color:var(--purple)">Management outcome</div>
+            <div class="phase-outcome-text" style="color:var(--purple)">TAT: X days reduced to Y hours. JD to shortlist — fully automated.</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:1rem;padding:12px 16px;background:var(--amber-light);border:0.5px solid var(--amber-border);border-radius:8px;font-size:12px;color:var(--amber);line-height:1.6">
+        Phase 1 requires no changes to your existing .NET application. You can start measuring results within weeks — before any integration work begins.
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 9: DECISIONS -->
+  <div class="slide" id="slide-9">
+    <div class="slide-header-dark">
+      <div><div class="slide-header-title" style="color:#fff">Decisions needed from your team</div><div class="slide-header-sub">These four answers determine the architecture and the training programme</div></div>
+      <div class="slide-num-badge">09 / 10</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:1.5rem 2.5rem">
+      <div class="dec-grid">
+        <div class="dec-card-c">
+          <div class="dec-num-c">1</div>
+          <div class="dec-q">Which AI framework will be used?</div>
+          <div class="dec-ctx">Determines what the development team needs to learn.</div>
+          <div class="dec-opts-c">
+            <div class="dec-opt-c" onclick="selectDec(this,'d1')">Semantic Kernel — C#, recommended for .NET teams</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d1')">LangChain / LangGraph — Python</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d1')">Azure AI Agent Service — fully managed</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d1')">Decide after architecture review</div>
+          </div>
+        </div>
+        <div class="dec-card-c">
+          <div class="dec-num-c">2</div>
+          <div class="dec-q">How will the agent integrate with the .NET backend?</div>
+          <div class="dec-ctx">Determines how much the backend team needs to change.</div>
+          <div class="dec-opts-c">
+            <div class="dec-opt-c" onclick="selectDec(this,'d2')">Agent calls existing .NET APIs as tools — least disruption</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d2')">Agent embedded inside the .NET application</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d2')">Separate microservice, independently deployed</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d2')">Decide after architecture discussion</div>
+          </div>
+        </div>
+        <div class="dec-card-c">
+          <div class="dec-num-c">3</div>
+          <div class="dec-q">Which stages are in scope for Phase 1?</div>
+          <div class="dec-ctx">Determines the first sprint scope and the demo to build.</div>
+          <div class="dec-opts-c">
+            <div class="dec-opt-c" onclick="selectDec(this,'d3')">Stage 6 only — Resume Screening</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d3')">Stage 6 + Stage 10 — Screening and Formatting</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d3')">Stages 0–1 — Email intake to JR creation</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d3')">Decide with the delivery team</div>
+          </div>
+        </div>
+        <div class="dec-card-c">
+          <div class="dec-num-c">4</div>
+          <div class="dec-q">Who owns the implementation?</div>
+          <div class="dec-ctx">Determines who attends training and what depth is needed.</div>
+          <div class="dec-opts-c">
+            <div class="dec-opt-c" onclick="selectDec(this,'d4')">Internal .NET development team</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d4')">External implementation partner</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d4')">Mixed — internal with external support</div>
+            <div class="dec-opt-c" onclick="selectDec(this,'d4')">To be confirmed by management</div>
+          </div>
+        </div>
+      </div>
+      <div class="dec-footer" id="dec-footer">
+        <div class="dec-footer-text"><strong>All four decisions captured.</strong> Once confirmed, a focused training programme can be designed specifically around your implementation — so the team learns exactly what they will build, not a general overview.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 10: NEXT STEPS -->
+  <div class="slide" id="slide-10">
+    <div class="slide-header-dark">
+      <div><div class="slide-header-title" style="color:#fff">Next steps</div><div class="slide-header-sub">What happens after today's session</div></div>
+      <div class="slide-num-badge">10 / 10</div>
+    </div>
+    <div class="next-split">
+      <div class="next-col next-col-left">
+        <div class="next-col-title">Your team</div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(14,107,82,0.2)">1</div>
+          <div>
+            <div class="next-item-title">Confirm the four decisions</div>
+            <div class="next-item-sub">Framework, integration approach, Phase 1 scope, implementation owner</div>
+          </div>
+        </div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(14,107,82,0.2)">2</div>
+          <div>
+            <div class="next-item-title">Involve technical architects</div>
+            <div class="next-item-sub">Internal session to align on .NET integration pattern and Workday approach</div>
+          </div>
+        </div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(14,107,82,0.2)">3</div>
+          <div>
+            <div class="next-item-title">Security and compliance review</div>
+            <div class="next-item-sub">Confirm data policy for external AI API calls — determines architecture options</div>
+          </div>
+        </div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(14,107,82,0.2)">4</div>
+          <div>
+            <div class="next-item-title">Share sample data for Phase 1</div>
+            <div class="next-item-sub">Anonymised JD samples and bench pool structure for demo customisation</div>
+          </div>
+        </div>
+      </div>
+      <div class="next-col">
+        <div class="next-col-title" style="color:rgba(255,255,255,0.35)">Technizer Edge</div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(83,74,183,0.2)">1</div>
+          <div>
+            <div class="next-item-title">Design the training programme</div>
+            <div class="next-item-sub">Built around your confirmed implementation — framework, pattern, and team level</div>
+          </div>
+        </div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(83,74,183,0.2)">2</div>
+          <div>
+            <div class="next-item-title">Build Phase 1 working demo</div>
+            <div class="next-item-sub">JD Parser and Bench Matching Agent against your actual data structure</div>
+          </div>
+        </div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(83,74,183,0.2)">3</div>
+          <div>
+            <div class="next-item-title">Provide framework guidance</div>
+            <div class="next-item-sub">Recommend integration pattern that fits your .NET version without heavy rework</div>
+          </div>
+        </div>
+        <div class="next-item">
+          <div class="next-icon" style="background:rgba(83,74,183,0.2)">4</div>
+          <div>
+            <div class="next-item-title">Support Phase 1 kickoff</div>
+            <div class="next-item-sub">Available for technical Q&amp;A as the team starts implementation</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="closing-box">
+      <div class="closing-text">"The goal is not to build agents for everything. It is to remove the manual burden from your recruiters so they focus on relationships and decisions — not data entry."</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Navigation -->
+<div class="nav">
+  <button class="nav-btn" onclick="prevSlide()">←</button>
+  <div id="nav-dots"></div>
+  <span class="slide-counter" id="slide-counter">1 / 9</span>
+  <button class="nav-btn" onclick="nextSlide()">→</button>
+</div>
+<div class="key-hint">← → arrow keys to navigate</div>
+
+<script>
+const TOTAL = 10;
+let current = 1;
+const decisions = {};
+
+// Build nav dots
+const dotsContainer = document.getElementById('nav-dots');
+for (let i = 1; i <= TOTAL; i++) {
+  const dot = document.createElement('button');
+  dot.className = 'nav-dot' + (i === 1 ? ' active' : '');
+  dot.onclick = () => goTo(i);
+  dotsContainer.appendChild(dot);
+}
+
+function goTo(n) {
+  document.querySelector('.slide.active').classList.remove('active');
+  document.querySelectorAll('.nav-dot')[current-1].classList.remove('active');
+  current = n;
+  document.getElementById('slide-' + current).classList.add('active');
+  document.querySelectorAll('.nav-dot')[current-1].classList.add('active');
+  document.getElementById('slide-counter').textContent = current + ' / ' + TOTAL;
+  // Reset demos on slide change
+  if (current !== 7) {
+    document.getElementById('demo0-output').classList.remove('visible');
+    document.getElementById('demo1-output').classList.remove('visible');
+  }
+}
+
+function nextSlide() { if (current < TOTAL) goTo(current + 1); }
+function prevSlide() { if (current > 1) goTo(current - 1); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextSlide();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prevSlide();
+});
+
+// Demo switching
+function switchDemo(idx, btn) {
+  document.querySelectorAll('.demo-step').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.demo-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('demo-panel-' + idx).classList.add('active');
+}
+
+function runDemo0() {
+  const out = document.getElementById('demo0-output');
+  const thinking = document.getElementById('demo0-thinking');
+  out.classList.remove('visible');
+  thinking.textContent = '';
+  setTimeout(() => {
+    out.classList.add('visible');
+    const steps = ['Reading job description...', 'Identifying required skills...', 'Extracting location and experience...', 'Parsing compensation band...', 'Validating all fields present...', 'Structured record ready.'];
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i < steps.length) { thinking.textContent = steps[i]; i++; }
+      else clearInterval(interval);
+    }, 280);
+  }, 200);
+}
+
+function runDemo1() {
+  const out = document.getElementById('demo1-output');
+  const thinking = document.getElementById('demo1-thinking');
+  out.classList.remove('visible');
+  thinking.textContent = '';
+  setTimeout(() => {
+    out.classList.add('visible');
+    const steps = ['Querying bench pool...', 'Found 24 available candidates.', 'Scoring skill match against JD...', 'Checking location and notice period...', 'Flagging CTC and availability...', 'Ranked shortlist ready.'];
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i < steps.length) { thinking.textContent = steps[i]; i++; }
+      else clearInterval(interval);
+    }, 300);
+  }, 200);
+}
+
+// Decision selection
+function selectDec(el, key) {
+  const parent = el.closest('.dec-card-c');
+  parent.querySelectorAll('.dec-opt-c').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  decisions[key] = el.textContent.trim();
+  if (Object.keys(decisions).length === 4) {
+    document.getElementById('dec-footer').classList.add('show');
+  }
+}
+</script>
+</body>
+</html>

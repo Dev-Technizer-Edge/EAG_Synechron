@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pre-Session Discovery — AI Agent Integration</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Serif+Display&display=swap');
+  :root {
+    --ink: #1a1917;
+    --ink-mid: #4a4844;
+    --ink-light: #8a8880;
+    --ink-faint: #c8c6c0;
+    --paper: #fafaf8;
+    --paper-tint: #f2f0eb;
+    --paper-deep: #e8e5de;
+    --accent: #1a3a5c;
+    --accent-light: #e8eef5;
+    --accent-mid: #4a7aa8;
+    --teal: #0e6b52;
+    --teal-light: #e4f2ee;
+    --amber: #96530a;
+    --amber-light: #fdf0e0;
+    --rule: #e0ddd6;
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-display: 'DM Serif Display', Georgia, serif;
+  }
+  body { font-family: var(--font-body); background: var(--paper-tint); color: var(--ink); min-height: 100vh; padding: 2rem 1rem 4rem; }
+  .page { max-width: 740px; margin: 0 auto; }
+
+  /* Header */
+  .doc-cover { background: var(--accent); color: #fff; border-radius: 16px 16px 0 0; padding: 2.5rem 2.5rem 2rem; }
+  .doc-cover-label { font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; margin-bottom: 10px; }
+  .doc-cover-title { font-family: var(--font-display); font-size: 28px; font-weight: 400; line-height: 1.2; margin-bottom: 10px; }
+  .doc-cover-sub { font-size: 13px; opacity: 0.75; line-height: 1.7; max-width: 480px; }
+  .doc-cover-meta { display: flex; gap: 24px; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 0.5px solid rgba(255,255,255,0.2); }
+  .doc-cover-meta-item { font-size: 11px; opacity: 0.6; }
+  .doc-cover-meta-item strong { display: block; font-size: 13px; font-weight: 500; opacity: 1; color: #fff; margin-bottom: 2px; }
+
+  /* Body */
+  .doc-body { background: var(--paper); border: 0.5px solid var(--rule); border-top: none; border-bottom: none; }
+
+  /* Instruction banner */
+  .instruction { background: var(--amber-light); border-bottom: 0.5px solid #e8c98a; padding: 14px 2.5rem; display: flex; gap: 12px; align-items: flex-start; }
+  .instruction-icon { font-size: 14px; margin-top: 1px; }
+  .instruction-text { font-size: 12px; color: var(--amber); line-height: 1.6; }
+
+  /* Section */
+  .q-section { padding: 1.75rem 2.5rem; border-bottom: 0.5px solid var(--rule); }
+  .q-section:last-child { border-bottom: none; }
+  .q-section-header { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 1.25rem; }
+  .q-section-num { width: 28px; height: 28px; min-width: 28px; border-radius: 6px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; margin-top: 2px; }
+  .q-section-title { font-size: 15px; font-weight: 500; line-height: 1.3; }
+  .q-section-why { font-size: 11px; color: var(--ink-light); margin-top: 3px; line-height: 1.5; }
+  .q-list { display: flex; flex-direction: column; gap: 16px; }
+  .q-item { }
+  .q-label { font-size: 12px; font-weight: 500; color: var(--ink-mid); margin-bottom: 6px; line-height: 1.5; }
+  .q-sub { font-size: 11px; color: var(--ink-light); margin-bottom: 6px; line-height: 1.4; }
+
+  /* Input styles */
+  .q-options { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+  .q-opt { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .q-opt input[type=radio], .q-opt input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+  .q-opt span { font-size: 12px; color: var(--ink-mid); }
+  .q-textarea { width: 100%; min-height: 48px; border: 0.5px solid var(--rule); border-radius: 6px; padding: 10px 12px; font-family: var(--font-body); font-size: 12px; color: var(--ink); background: var(--paper-tint); resize: vertical; outline: none; transition: border-color 0.15s; line-height: 1.6; }
+  .q-textarea:focus { border-color: var(--accent-mid); background: #fff; }
+  .q-textarea::placeholder { color: var(--ink-faint); }
+  .q-input { width: 100%; border: 0.5px solid var(--rule); border-radius: 6px; padding: 10px 12px; font-family: var(--font-body); font-size: 12px; color: var(--ink); background: var(--paper-tint); outline: none; transition: border-color 0.15s; }
+  .q-input:focus { border-color: var(--accent-mid); background: #fff; }
+
+  /* Critical flag */
+  .critical { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 500; color: #8b2020; background: #fdeaea; border: 0.5px solid #e8a0a0; border-radius: 4px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+
+  /* Footer */
+  .doc-footer { background: var(--paper); border: 0.5px solid var(--rule); border-top: 0.5px solid var(--rule); border-radius: 0 0 16px 16px; padding: 1.5rem 2.5rem; }
+  .doc-footer-inner { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+  .footer-note { font-size: 11px; color: var(--ink-light); line-height: 1.6; max-width: 360px; }
+  .print-btn { font-size: 12px; font-weight: 500; color: var(--accent); background: var(--accent-light); border: 0.5px solid var(--accent-mid); border-radius: 8px; padding: 8px 18px; cursor: pointer; font-family: var(--font-body); transition: all 0.15s; white-space: nowrap; }
+  .print-btn:hover { background: var(--accent); color: #fff; }
+  .progress-bar { height: 3px; background: var(--rule); border-radius: 2px; margin: 0 2.5rem 1rem; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; width: 0%; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .doc-cover { border-radius: 0; }
+    .print-btn { display: none; }
+    .q-textarea, .q-input { background: #fff; }
+    .page { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="doc-cover">
+    <div class="doc-cover-label">Pre-Session Discovery</div>
+    <div class="doc-cover-title">AI Agent Integration<br>Discovery Questionnaire</div>
+    <div class="doc-cover-sub">Please complete before the session on Tuesday. Your answers will help us tailor the architecture discussion and demo directly to your current setup — saving time on discovery in the room.</div>
+    <div class="doc-cover-meta">
+      <div class="doc-cover-meta-item"><strong>Organisation</strong>Fill in</div>
+      <div class="doc-cover-meta-item"><strong>Completed by</strong>Fill in</div>
+      <div class="doc-cover-meta-item"><strong>Session date</strong>Tuesday</div>
+      <div class="doc-cover-meta-item"><strong>Sections</strong>8 areas, 15 min</div>
+    </div>
+  </div>
+
+  <div class="doc-body">
+
+    <div class="instruction">
+      <div class="instruction-icon">ℹ</div>
+      <div class="instruction-text">Not all questions require a complete answer — even a partial response helps us prepare. Questions marked <strong>Critical</strong> directly determine the architecture we recommend. Please prioritise those.</div>
+    </div>
+
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+    <!-- Section 1 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">1</div>
+        <div>
+          <div class="q-section-title">Cloud and Infrastructure</div>
+          <div class="q-section-why">Determines which AI services and frameworks are available to you</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">What is your primary cloud provider?<span class="critical">Critical</span></div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="cloud" value="azure"><span>Microsoft Azure</span></label>
+            <label class="q-opt"><input type="radio" name="cloud" value="aws"><span>AWS</span></label>
+            <label class="q-opt"><input type="radio" name="cloud" value="gcp"><span>Google Cloud</span></label>
+            <label class="q-opt"><input type="radio" name="cloud" value="onprem"><span>On-premise only</span></label>
+            <label class="q-opt"><input type="radio" name="cloud" value="mixed"><span>Mixed / hybrid</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Does your organisation have an active Azure OpenAI service enabled?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="aoai" value="yes"><span>Yes, already enabled</span></label>
+            <label class="q-opt"><input type="radio" name="aoai" value="no"><span>No</span></label>
+            <label class="q-opt"><input type="radio" name="aoai" value="unknown"><span>Not sure</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Are there data residency requirements — does data need to stay within India?<span class="critical">Critical</span></div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="residency" value="yes"><span>Yes — India only</span></label>
+            <label class="q-opt"><input type="radio" name="residency" value="no"><span>No restriction</span></label>
+            <label class="q-opt"><input type="radio" name="residency" value="unknown"><span>Under review / not confirmed</span></label>
+          </div>
+          <textarea class="q-textarea" placeholder="Any additional notes on data residency or compliance requirements..." style="margin-top:8px"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">2</div>
+        <div>
+          <div class="q-section-title">Current .NET Application Setup</div>
+          <div class="q-section-why">Determines the integration pattern and which agent framework fits your stack</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">Which .NET version is your backend running on?<span class="critical">Critical</span></div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="dotnet" value="8"><span>.NET 8</span></label>
+            <label class="q-opt"><input type="radio" name="dotnet" value="6"><span>.NET 6 / 7</span></label>
+            <label class="q-opt"><input type="radio" name="dotnet" value="5"><span>.NET 5 or Core 3.x</span></label>
+            <label class="q-opt"><input type="radio" name="dotnet" value="framework"><span>.NET Framework 4.x</span></label>
+            <label class="q-opt"><input type="radio" name="dotnet" value="mixed"><span>Mixed versions</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">How is the application structured?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="arch" value="monolith"><span>Monolith</span></label>
+            <label class="q-opt"><input type="radio" name="arch" value="microservices"><span>Microservices</span></label>
+            <label class="q-opt"><input type="radio" name="arch" value="modular"><span>Modular monolith</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Is there a clean service layer, or is business logic embedded in controllers?</div>
+          <div class="q-sub">This determines how easily existing methods can be exposed as agent tools</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="servicelayer" value="clean"><span>Clean service layer exists</span></label>
+            <label class="q-opt"><input type="radio" name="servicelayer" value="mixed"><span>Partially separated</span></label>
+            <label class="q-opt"><input type="radio" name="servicelayer" value="controllers"><span>Logic mostly in controllers</span></label>
+            <label class="q-opt"><input type="radio" name="servicelayer" value="unknown"><span>Not sure</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 3 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">3</div>
+        <div>
+          <div class="q-section-title">Workday Integration</div>
+          <div class="q-section-why">Determines how the agent reads from and writes back to Workday</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">How is Workday currently integrated with the .NET backend?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="workday" value="rest"><span>Direct REST / SOAP API</span></label>
+            <label class="q-opt"><input type="radio" name="workday" value="mulesoft"><span>Via MuleSoft</span></label>
+            <label class="q-opt"><input type="radio" name="workday" value="biztalk"><span>Via BizTalk / middleware</span></label>
+            <label class="q-opt"><input type="radio" name="workday" value="manual"><span>No API — manual entry only</span></label>
+            <label class="q-opt"><input type="radio" name="workday" value="unknown"><span>Not sure</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Who manages the Workday integration — internal team or a third-party vendor?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="workday-owner" value="internal"><span>Internal team</span></label>
+            <label class="q-opt"><input type="radio" name="workday-owner" value="vendor"><span>Third-party vendor</span></label>
+            <label class="q-opt"><input type="radio" name="workday-owner" value="both"><span>Both</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Is there a change approval process to add new API endpoints to the .NET layer?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="change" value="light"><span>Light process — quick turnaround</span></label>
+            <label class="q-opt"><input type="radio" name="change" value="formal"><span>Formal CAB / change management</span></label>
+            <label class="q-opt"><input type="radio" name="change" value="none"><span>No formal process</span></label>
+          </div>
+          <textarea class="q-textarea" placeholder="Any notes on change management or release cycle..." style="margin-top:8px"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 4 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">4</div>
+        <div>
+          <div class="q-section-title">Data and Resume Storage</div>
+          <div class="q-section-why">Directly determines what the AI can access and how matching will work</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">Where are candidate resumes stored today?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="checkbox" name="resume-store" value="sqlserver"><span>SQL Server</span></label>
+            <label class="q-opt"><input type="checkbox" name="resume-store" value="sharepoint"><span>SharePoint</span></label>
+            <label class="q-opt"><input type="checkbox" name="resume-store" value="fileshare"><span>File share / network drive</span></label>
+            <label class="q-opt"><input type="checkbox" name="resume-store" value="workday"><span>Inside Workday</span></label>
+            <label class="q-opt"><input type="checkbox" name="resume-store" value="blob"><span>Azure Blob / cloud storage</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">In what format are resumes stored?<span class="critical">Critical</span></div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="resume-format" value="structured"><span>Structured data in database</span></label>
+            <label class="q-opt"><input type="radio" name="resume-format" value="pdf"><span>Raw PDF / Word files</span></label>
+            <label class="q-opt"><input type="radio" name="resume-format" value="both"><span>Both structured and raw files</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Is there a skill taxonomy or master list in the system, or are skills stored as free text?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="skills" value="taxonomy"><span>Formal skill taxonomy / master list</span></label>
+            <label class="q-opt"><input type="radio" name="skills" value="freetext"><span>Free text only</span></label>
+            <label class="q-opt"><input type="radio" name="skills" value="partial"><span>Partial — some structured, some free text</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 5 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">5</div>
+        <div>
+          <div class="q-section-title">Security and Data Privacy</div>
+          <div class="q-section-why">This section determines which architecture options are available</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">Can candidate or resume data leave the .NET application boundary to reach an external AI API?<span class="critical">Critical</span></div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="dataexit" value="yes"><span>Yes — approved for external APIs</span></label>
+            <label class="q-opt"><input type="radio" name="dataexit" value="no"><span>No — must stay internal</span></label>
+            <label class="q-opt"><input type="radio" name="dataexit" value="review"><span>Under security review</span></label>
+            <label class="q-opt"><input type="radio" name="dataexit" value="anon"><span>Only if anonymised / masked</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Is there a formal information security review process for new third-party API integrations?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="secreview" value="yes"><span>Yes — formal IS review required</span></label>
+            <label class="q-opt"><input type="radio" name="secreview" value="light"><span>Light review — no formal process</span></label>
+            <label class="q-opt"><input type="radio" name="secreview" value="no"><span>No review process</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Are there audit or logging requirements for AI-generated decisions?</div>
+          <div class="q-sub">e.g. shortlist decisions, screening scores, or candidate rankings must be logged for review</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="audit" value="yes"><span>Yes — full audit trail required</span></label>
+            <label class="q-opt"><input type="radio" name="audit" value="partial"><span>Partial — key decisions only</span></label>
+            <label class="q-opt"><input type="radio" name="audit" value="no"><span>No formal requirement</span></label>
+          </div>
+          <textarea class="q-textarea" placeholder="Any notes on compliance, DPDP Act obligations, or data governance policies..." style="margin-top:8px"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 6 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">6</div>
+        <div>
+          <div class="q-section-title">Existing AI Tools in the Process</div>
+          <div class="q-section-why">Determines whether existing tools can be called by the agent or need to be replaced</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">Does Syne Analyzer expose an API, or is it a standalone/manual tool?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="syne" value="api"><span>Has an API</span></label>
+            <label class="q-opt"><input type="radio" name="syne" value="standalone"><span>Standalone — manual only</span></label>
+            <label class="q-opt"><input type="radio" name="syne" value="unknown"><span>Not sure</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Does ResumeOD (SFR) have an API, or does it require manual interaction?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="resumeod" value="api"><span>Has an API</span></label>
+            <label class="q-opt"><input type="radio" name="resumeod" value="standalone"><span>Manual only</span></label>
+            <label class="q-opt"><input type="radio" name="resumeod" value="unknown"><span>Not sure</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Are these tools built internally or provided by a vendor?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="toolowner" value="internal"><span>Built internally</span></label>
+            <label class="q-opt"><input type="radio" name="toolowner" value="vendor"><span>Third-party vendor</span></label>
+            <label class="q-opt"><input type="radio" name="toolowner" value="both"><span>Mixed</span></label>
+          </div>
+          <textarea class="q-textarea" placeholder="Any notes on tool ownership, vendor contracts, or integration limitations..." style="margin-top:8px"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 7 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">7</div>
+        <div>
+          <div class="q-section-title">Team Capability and Ownership</div>
+          <div class="q-section-why">Determines who should attend training and what depth is appropriate</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">Does the .NET development team have any prior exposure to AI APIs or LLM integration?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="team-ai" value="yes"><span>Yes — some experience</span></label>
+            <label class="q-opt"><input type="radio" name="team-ai" value="limited"><span>Limited / exploratory only</span></label>
+            <label class="q-opt"><input type="radio" name="team-ai" value="no"><span>No prior exposure</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Is there a dedicated DevOps or Azure admin who can set up cloud resources?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="devops" value="yes"><span>Yes — dedicated resource</span></label>
+            <label class="q-opt"><input type="radio" name="devops" value="shared"><span>Shared / part-time</span></label>
+            <label class="q-opt"><input type="radio" name="devops" value="no"><span>No dedicated resource</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Who will own the implementation — and will they be attending Tuesday's session?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="owner" value="internal"><span>Internal .NET team</span></label>
+            <label class="q-opt"><input type="radio" name="owner" value="partner"><span>External implementation partner</span></label>
+            <label class="q-opt"><input type="radio" name="owner" value="mixed"><span>Mixed — internal with external support</span></label>
+            <label class="q-opt"><input type="radio" name="owner" value="tbd"><span>Not yet confirmed</span></label>
+          </div>
+          <textarea class="q-textarea" placeholder="Names / roles of people attending Tuesday's session..." style="margin-top:8px"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 8 -->
+    <div class="q-section">
+      <div class="q-section-header">
+        <div class="q-section-num">8</div>
+        <div>
+          <div class="q-section-title">Timeline and Management Expectations</div>
+          <div class="q-section-why">Ensures the roadmap we present is realistic against actual pressure</div>
+        </div>
+      </div>
+      <div class="q-list">
+        <div class="q-item">
+          <div class="q-label">What timeline has management communicated internally?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="timeline" value="4w"><span>Within 4 weeks</span></label>
+            <label class="q-opt"><input type="radio" name="timeline" value="2m"><span>Within 2 months</span></label>
+            <label class="q-opt"><input type="radio" name="timeline" value="quarter"><span>This quarter</span></label>
+            <label class="q-opt"><input type="radio" name="timeline" value="flexible"><span>Flexible / not specified</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">What does management need to see first — a demo, a working prototype, or a production deployment?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="milestone" value="demo"><span>A compelling demo</span></label>
+            <label class="q-opt"><input type="radio" name="milestone" value="prototype"><span>A working prototype on real data</span></label>
+            <label class="q-opt"><input type="radio" name="milestone" value="prod"><span>Production deployment</span></label>
+            <label class="q-opt"><input type="radio" name="milestone" value="roadmap"><span>A clear roadmap to present</span></label>
+          </div>
+        </div>
+        <div class="q-item">
+          <div class="q-label">Is this funded as a formal project, or being delivered within existing team capacity?</div>
+          <div class="q-options">
+            <label class="q-opt"><input type="radio" name="funding" value="project"><span>Formal project with budget</span></label>
+            <label class="q-opt"><input type="radio" name="funding" value="capacity"><span>Within existing team capacity</span></label>
+            <label class="q-opt"><input type="radio" name="funding" value="tbd"><span>Budget not yet confirmed</span></label>
+          </div>
+          <textarea class="q-textarea" placeholder="Any additional context on priorities, constraints, or what success looks like for management..." style="margin-top:8px"></textarea>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="doc-footer">
+    <div class="doc-footer-inner">
+      <div class="footer-note">Your answers will be used only to tailor the session agenda and architecture recommendation. Nothing will be shared outside this engagement without your approval.</div>
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const inputs = document.querySelectorAll('input, textarea');
+inputs.forEach(inp => inp.addEventListener('change', updateProgress));
+
+function updateProgress() {
+  const sections = 8;
+  let answered = 0;
+  const names = new Set();
+  document.querySelectorAll('input[type=radio]:checked, input[type=checkbox]:checked').forEach(i => names.add(i.name.split('-')[0]));
+  document.querySelectorAll('textarea').forEach(t => { if (t.value.trim()) names.add('textarea-' + Math.random()); });
+  const pct = Math.min(100, Math.round((names.size / 16) * 100));
+  document.getElementById('progress').style.width = pct + '%';
+}
+</script>
+</body>
+</html>
